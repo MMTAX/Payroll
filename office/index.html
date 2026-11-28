@@ -318,7 +318,7 @@ td.num input{text-align:right;font-family:var(--mono)}
       <label>Supabase publishable key<input id="st-sbKey" placeholder="sb_publishable_…"></label>
     </div>
     <div class="row" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="pt-status"></span>
-      <span id="pt-login" class="actions"><input id="pt-email" type="email" placeholder="your email" style="width:220px" autocomplete="username"><input id="pt-pw" type="password" placeholder="password" style="width:170px" autocomplete="current-password"><button type="button" class="sm" id="pt-signin">Connect</button></span>
+      <span id="pt-login" class="actions"><button type="button" class="sm" id="pt-ms">Sign in with Microsoft</button><span class="sub">or with a password:</span><input id="pt-email" type="email" placeholder="your email" style="width:220px" autocomplete="username"><input id="pt-pw" type="password" placeholder="password" style="width:170px" autocomplete="current-password"><button type="button" class="sm" id="pt-signin">Connect</button></span>
       <button type="button" class="linkbtn" id="pt-out" hidden>Disconnect</button><button type="button" class="ghost sm" id="pt-notify" hidden>Turn on desktop alerts</button></div>
     <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:22px">MMTAX CRM: company names</h3>
     <div class="subbox" id="crm-box"><div id="crm-status" style="margin-bottom:8px"></div>
@@ -2425,13 +2425,15 @@ function portalReady(){ return !!(S("sbUrl")&&S("sbKey")); }
 function sbc(){
   if(!portalReady()) return null;
   var k=S("sbUrl")+"|"+S("sbKey");
-  if(!sbClient||sbKeyUsed!==k){ sbClient=window.supabase.createClient(sbBase(),S("sbKey").trim(),{auth:{persistSession:true,autoRefreshToken:true,storageKey:"payroll-centre-portal"}}); sbKeyUsed=k; }
+  if(!sbClient||sbKeyUsed!==k){ sbClient=window.supabase.createClient(sbBase(),S("sbKey").trim(),{auth:{persistSession:true,autoRefreshToken:true,storageKey:"payroll-centre-portal",flowType:"pkce"}}); sbKeyUsed=k; }
   return sbClient;
 }
 var portalApi=window.__ADMIN_API||{
   session:async function(){ var c=sbc(); if(!c) return null; var r=await c.auth.getSession(); return r.data&&r.data.session?{email:r.data.session.user.email}:null; },
   signIn:async function(email,pw){ var r=await sbc().auth.signInWithPassword({email:email,password:pw}); if(r.error) throw new Error(r.error.message==="Invalid login credentials"?"Wrong email or password.":r.error.message); },
   signOut:async function(){ await sbc().auth.signOut({scope:"local"}); },
+  /* Microsoft 365 sign-in (owner, 2026-11-28): Supabase Auth, Azure provider; the browser goes to Microsoft and back */
+  signInMicrosoft:async function(back){ var r=await sbc().auth.signInWithOAuth({provider:"azure",options:{scopes:"email",redirectTo:back}}); if(r&&r.error) throw new Error(r.error.message); },
   q:async function(fn){ var r=await fn(sbc()); if(r.error) throw new Error(r.error.message); return r.data; }
 };
 function newToken(){ var a=new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2);}).join(""); }
@@ -2940,7 +2942,7 @@ CLOUD.role=null;
 async function loadRole(){ try{ var s=await portalApi.session(); if(!s){ CLOUD.role=null; return; } var r=await portalApi.q(function(c){ return c.from("admins").select("email,role"); }); var me=r.find(function(x){ return x.email.toLowerCase()===s.email.toLowerCase(); }); CLOUD.role=me?(me.role||"owner"):null; }catch(e){ CLOUD.role=null; } applyRole(); if(!$("v-set").hidden) renderTeam(); }
 function isStaff(){ return CLOUD.role==="staff"; }
 function applyRole(){ var staff=isStaff(), pg=$("v-set"); if(!pg) return;
-  var keep=["pt-email","pt-pw","pt-signin","pt-out","pt-notify","cl-on","cl-log"];
+  var keep=["pt-ms","pt-email","pt-pw","pt-signin","pt-out","pt-notify","cl-on","cl-log"];
   pg.querySelectorAll("input,select,textarea,button").forEach(function(el){ if(keep.indexOf(el.id)>=0||el.closest("#cl-logbox")) return; if(staff){ if(!el.dataset.roleLock){ el.dataset.roleLock=el.disabled?"was":"1"; } el.disabled=true; } else if(el.dataset.roleLock){ if(el.dataset.roleLock==="1") el.disabled=false; delete el.dataset.roleLock; } });
   var b=$("role-note"); if(b){ b.hidden=!staff; b.innerHTML=staff?'<b>View only.</b> Settings and team members can only be changed by the owner. You can sign in, use the shared records and see who changed what.':""; }
   var d=$("cs-del"); if(d) d.hidden=staff;
@@ -3146,12 +3148,16 @@ $("cl-log").addEventListener("click",busy($("cl-log"),async function(){
 async function renderTeam(){ var tb=$("cl-team"); if(!tb) return;
   try{ if(!(await portalApi.session())){ tb.innerHTML='<tr><td colspan="2" class="empty">Sign in to see the team.</td></tr>'; return; }
     var rows=await portalApi.q(function(c){ return c.from("admins").select("*").order("email"); }), me=(await portalApi.session()).email.toLowerCase();
-    tb.innerHTML=rows.map(function(r){ var mine=r.email.toLowerCase()===me; return "<tr><td>"+esc(r.email)+(mine?' <span class="pill info">you</span>':"")+' <span class="sub">'+(r.role==="owner"?"Owner":"Staff")+'</span></td><td class="act">'+(mine||isStaff()?"":'<button class="linkbtn" data-rmteam="'+esc(r.email)+'">Remove</button>')+"</td></tr>"; }).join("");
+    tb.innerHTML=rows.map(function(r){ var mine=r.email.toLowerCase()===me; return "<tr><td>"+esc(r.email)+(mine?' <span class="pill info">you</span>':"")+' <span class="sub">'+(r.role==="owner"?"Owner":"Staff")+'</span></td><td class="act">'+(mine||isStaff()?"":'<button class="linkbtn" data-roleteam="'+esc(r.email)+'" data-role="'+(r.role==="owner"?"staff":"owner")+'">'+(r.role==="owner"?"Make staff":"Make owner")+'</button> <button class="linkbtn" data-rmteam="'+esc(r.email)+'">Remove</button>')+"</td></tr>"; }).join("");
   }catch(e){ tb.innerHTML='<tr><td colspan="2" class="empty">'+esc(e.message)+"</td></tr>"; } }
 $("cl-add").addEventListener("click",busy($("cl-add"),async function(){ var em=$("cl-email").value.trim().toLowerCase(); if(!okEmail(em)){ alert("Enter the staff member's work email."); return; }
   await portalApi.q(function(c){ return c.from("admins").upsert({email:em},{onConflict:"email"}); }); $("cl-email").value=""; renderTeam();
-  alert(em+" is now on the team.\n\nLast step (once): in Supabase › Authentication › Users › Add user › Create new user, enter "+em+" and a password, tick \"Auto Confirm User\", and click Create. Give them the password and the Payroll Centre file (Download ready-to-use copy for my team)."); }));
-$("cl-team").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-rmteam]"); if(!b) return; if(!confirm("Remove "+b.dataset.rmteam+" from the team? They will no longer see any payroll records.")) return;
+  alert(em+" is now on the team.\n\nWith Microsoft sign-in: they open the Payroll Centre website and click \"Sign in with Microsoft\" (nothing else).\n\nOnly if they sign in with a password instead (once): in Supabase › Authentication › Users › Add user › Create new user, enter "+em+" and a password, tick \"Auto Confirm User\", and click Create. Give them the password and the Payroll Centre file (Download ready-to-use copy for my team)."); }));
+$("cl-team").addEventListener("click",async function(ev){
+  /* owner, 2026-11-28: with Microsoft sign-in each person uses their own account, so the owner can give the owner role */
+  var rb=ev.target.closest("[data-roleteam]"); if(rb){ var to=rb.dataset.role; if(!confirm((to==="owner"?"Make "+rb.dataset.roleteam+" an owner? Owners can change settings and the team.":"Make "+rb.dataset.roleteam+" staff? Staff do the payroll work but cannot change settings or the team."))) return;
+    try{ await portalApi.q(function(c){ return c.from("admins").update({role:to}).eq("email",rb.dataset.roleteam); }); }catch(e){ alert(e.message); } renderTeam(); return; }
+  var b=ev.target.closest("[data-rmteam]"); if(!b) return; if(!confirm("Remove "+b.dataset.rmteam+" from the team? They will no longer see any payroll records.")) return;
   try{ await portalApi.q(function(c){ return c.from("admins").delete().eq("email",b.dataset.rmteam); }); }catch(e){ alert(e.message); } renderTeam(); });
 var _renderSettings3=renderSettings;
 renderSettings=function(){ _renderSettings3(); setTimeout(function(){ loadRole(); },0); $("cl-on").textContent=cloudOn()?"Stop using shared records on this computer":"Turn on shared records"; $("cl-on").className=cloudOn()?"ghost sm":"sm"; $("cl-on").hidden=cloudOn(); $("cl-status").innerHTML=cloudOn()?"":'<span class="pill idle">Off: records are only on this computer</span>'; cloudBadge(); renderTeam(); };
@@ -3275,9 +3281,47 @@ changeNote=function(oldC,newC){ var base=_changeNoteCrm(oldC,newC); if(!oldC) re
 setTimeout(function(){ crmFetch(true); },4000);
 setInterval(function(){ if(!document.hidden) crmFetch(true); },CRM_EVERY);
 
+/* ===================== Sign in with Microsoft 365 (office staff) ===================== */
+/* Owner, 2026-11-28: "let all the authentication through Microsoft 365 similar to the CRM". Staff click "Sign in with
+   Microsoft" and use their own @mmtax.ca account (Supabase Auth, Azure provider, an Entra app for MMTAX accounts only).
+   Who may see payroll is still decided by the team list (Settings › Team members, table admins): a Microsoft account
+   that is not on it sees nothing and is signed out. The password sign-in stays as a back-up until the owner turns it off. */
+var MS_PENDING="pc_ms_pending";
+function msBack(){ return location.origin+location.pathname; } /* this page, without ?v= or #… */
+$("pt-ms").addEventListener("click",busy($("pt-ms"),async function(){
+  if(location.protocol==="file:"){ alert("Microsoft sign-in works on the Payroll Centre website, not in a copy opened from a folder. Open the website address instead."); return; }
+  if(!portalReady()){ alert("Set up the client portal connection first (Supabase project URL and key above)."); return; }
+  try{ sessionStorage.setItem(MS_PENDING,"1"); }catch(e){}
+  await portalApi.signInMicrosoft(msBack()); /* the browser goes to Microsoft and comes back here */
+}));
+
+/* coming back from Microsoft: show what went wrong, or check the person is on the team */
+function msUrlError(){ var p=new URLSearchParams((location.hash||"").replace(/^#/,"")+"&"+(location.search||"").replace(/^\?/,"")), d=p.get("error_description")||p.get("error");
+  return d?String(d).replace(/\+/g," "):""; }
+function msCleanUrl(){ if(/[?#&](code|error|access_token)=/.test(location.href)){ try{ history.replaceState(null,"",location.pathname); }catch(e){} } }
+async function msReturn(){
+  var pending=false; try{ pending=sessionStorage.getItem(MS_PENDING)==="1"; }catch(e){}
+  var err=msUrlError();
+  if(!pending&&!err) return;
+  try{ sessionStorage.removeItem(MS_PENDING); }catch(e){}
+  if(err){ msCleanUrl(); alert("Microsoft sign-in did not work: "+err+"\n\nTry again, or ask the owner to check the Microsoft sign-in set-up."); return; }
+  var s=null; try{ s=await portalApi.session(); }catch(e){}
+  msCleanUrl();
+  if(!s){ alert("Microsoft sign-in did not finish. Please try again."); return; }
+  var onTeam=false; try{ var rows=await portalApi.q(function(c){ return c.from("admins").select("email"); }); onTeam=rows.some(function(r){ return r.email.toLowerCase()===s.email.toLowerCase(); }); }catch(e){}
+  if(!onTeam){ await portalApi.signOut().catch(function(){}); if(typeof portalStatus==="function") await portalStatus();
+    alert(s.email+" is not on the Payroll Centre team, so it was signed out.\n\nAsk the owner to add this email under Settings › Team members."); return; }
+  store.settings.adminEmail=s.email; persist();
+  msg("Signed in with Microsoft as "+s.email+".","ok");
+  if(typeof portalStatus==="function") await portalStatus();
+  if(typeof cloudAuto==="function") await cloudAuto();
+  if(typeof cloudSync==="function"&&cloudOn()) cloudSync();
+}
+setTimeout(msReturn,600);
+
 })();
 </script>
-<script>window.__BUILD="007878e70db2";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="1571cdadcc5e";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
