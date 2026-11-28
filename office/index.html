@@ -266,6 +266,7 @@ td.num input{text-align:right;font-family:var(--mono)}
     <div class="panel co-pane" id="co-setup" hidden>
       <div class="lvcols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
         <fieldset class="fset"><legend>Company</legend><div class="grid2">
+          <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
           <label style="grid-column:1/-1">Legal name<input id="cs-name"></label><label>Street address<input id="cs-addr1"></label><label>City, prov, postal<input id="cs-addr2"></label>
           <label>CRA payroll account (RP)<input id="cs-bn" placeholder="123456789 RP0001"></label><label>Phone<input id="cs-phone"></label>
           <label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
@@ -319,6 +320,20 @@ td.num input{text-align:right;font-family:var(--mono)}
     <div class="row" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="pt-status"></span>
       <span id="pt-login" class="actions"><input id="pt-email" type="email" placeholder="your email" style="width:220px" autocomplete="username"><input id="pt-pw" type="password" placeholder="password" style="width:170px" autocomplete="current-password"><button type="button" class="sm" id="pt-signin">Connect</button></span>
       <button type="button" class="linkbtn" id="pt-out" hidden>Disconnect</button><button type="button" class="ghost sm" id="pt-notify" hidden>Turn on desktop alerts</button></div>
+    <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:22px">MMTAX CRM: company names</h3>
+    <div class="subbox" id="crm-box"><div id="crm-status" style="margin-bottom:8px"></div>
+      <p class="sub" style="margin:0 0 8px">The CRM is the master for company names. Link each payroll company to its company in the CRM: its name then comes from the CRM (pay stubs, PD7As, emails and the client portal) and follows every change made in the CRM. The CRM key is kept encrypted in Supabase and is never shown here.</p>
+      <ol class="steps" style="margin:0 0 10px 18px;padding:0;line-height:1.7">
+        <li>Once for the office: click <b>Copy the CRM-link script</b>, paste it in Supabase › SQL Editor › New query and click <b>Run</b>.</li>
+        <li>Enter the CRM address and paste the CRM key (the same as PAYROLL_API_TOKEN in the CRM), then click <b>Save the CRM connection</b>.</li>
+        <li>Link the companies below (or on each company's Setup tab).</li></ol>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <label>CRM address<input id="crm-url" placeholder="https://mmtax-crm.onrender.com" autocomplete="off"></label>
+        <label>CRM key (used once, not saved here)<input id="crm-key" type="password" autocomplete="off" placeholder="leave blank to keep the saved key"></label></div>
+      <div class="actions" style="margin-top:10px"><button type="button" class="ghost sm" id="crm-sql">Copy the CRM-link script</button><button type="button" class="sm" id="crm-save">Save the CRM connection</button><button type="button" class="ghost sm" id="crm-check">Check the names now</button><button type="button" class="ghost sm" id="crm-linkall" hidden></button></div>
+      <div id="crm-sqlbox" hidden style="margin-top:10px"><label>Script (already copied)<textarea id="crm-sqltext" rows="4" readonly style="font-family:monospace;font-size:11px"></textarea></label></div>
+      <div class="tbl" style="margin-top:12px;max-height:420px;overflow:auto"><table><thead><tr><th>Payroll company</th><th>Company in the CRM</th><th>Status</th></tr></thead><tbody id="crm-rows"></tbody></table></div>
+    </div>
     <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:22px">Shared records for the whole office</h3>
     <div class="subbox"><div id="cl-status" style="margin-bottom:8px"></div>
       <p class="sub" style="margin:0 0 8px">With shared records on, every company, employee and pay run is kept in your Supabase database, so everyone who signs in sees and updates the same records. SINs are stored encrypted, and every change is logged with who made it.</p>
@@ -988,6 +1003,84 @@ grant execute on function public.pc_delete_company(text) to authenticated;
 grant execute on function public.pc_save_settings(jsonb, int) to authenticated;
 grant execute on function public.pc_set_sins(jsonb) to authenticated;
 grant execute on function public.pc_get_sins(text) to authenticated;
+</script>
+<script id="crm-script" type="text/plain">-- =====================================================================
+-- Payroll Centre: company names from the MMTAX CRM
+-- The CRM is the master for company names (owner, 2026-11-28: "I want the CRM name to replace the payroll").
+-- The CRM key is kept encrypted in Supabase Vault and is used only here, on the server:
+-- the office page never sees it, and the public website never contains it.
+-- Paste everything into Supabase > SQL Editor > New query, then click Run.
+-- If Supabase asks about RLS, choose "Run without RLS". Safe to run again.
+-- =====================================================================
+
+create extension if not exists http with schema extensions;
+
+-- reads one CRM setting from Vault (server only)
+create or replace function public.crm_secret(p text) returns text
+language sql stable security definer set search_path = public as $fn$
+  select decrypted_secret from vault.decrypted_secrets where name = p limit 1
+$fn$;
+revoke all on function public.crm_secret(text) from public, anon, authenticated;
+
+-- the owner saves the CRM address and key (a blank key keeps the one already saved)
+create or replace function public.pc_crm_save(p_url text, p_key text) returns jsonb
+language plpgsql security definer set search_path = public as $fn$
+declare u text := regexp_replace(trim(coalesce(p_url, '')), '/+$', ''); k text := trim(coalesce(p_key, '')); sid uuid;
+begin
+  if not public.is_owner() then raise exception 'Only the owner can change the CRM connection.'; end if;
+  if u !~* '^https://[a-z0-9.-]+(:[0-9]+)?$' then
+    raise exception 'Write the CRM address only, starting with https:// (for example https://mmtax-crm.onrender.com).';
+  end if;
+  if k = '' and public.crm_secret('crm_key') is null then raise exception 'Paste the CRM key (the same as PAYROLL_API_TOKEN in the CRM).'; end if;
+  if k <> '' and length(k) < 24 then raise exception 'This key is too short: the CRM key has at least 24 characters.'; end if;
+  select id into sid from vault.secrets where name = 'crm_url';
+  if sid is null then perform vault.create_secret(u, 'crm_url', 'Payroll Centre: MMTAX CRM address');
+  else perform vault.update_secret(sid, u); end if;
+  if k <> '' then
+    sid := null; select id into sid from vault.secrets where name = 'crm_key';
+    if sid is null then perform vault.create_secret(k, 'crm_key', 'Payroll Centre: MMTAX CRM key (PAYROLL_API_TOKEN)');
+    else perform vault.update_secret(sid, k); end if;
+  end if;
+  insert into public.pc_audit (who, action) values (public.my_email(), 'CRM connection saved (' || u || ')');
+  return jsonb_build_object('url', u, 'key', true);
+end $fn$;
+revoke all on function public.pc_crm_save(text, text) from public, anon;
+grant execute on function public.pc_crm_save(text, text) to authenticated;
+
+-- what is set up (the key itself is never returned)
+create or replace function public.pc_crm_info() returns jsonb
+language plpgsql stable security definer set search_path = public as $fn$
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  return jsonb_build_object('url', public.crm_secret('crm_url'), 'key', public.crm_secret('crm_key') is not null);
+end $fn$;
+revoke all on function public.pc_crm_info() from public, anon;
+grant execute on function public.pc_crm_info() to authenticated;
+
+-- the CRM's company list (CRM id + name of its active corporate clients), for signed-in office staff only
+create or replace function public.pc_crm_companies() returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare u text; k text; r extensions.http_response; j jsonb;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  u := public.crm_secret('crm_url'); k := public.crm_secret('crm_key');
+  if u is null or k is null then raise exception 'The CRM connection is not set up yet (Settings > MMTAX CRM).'; end if;
+  begin
+    perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '30');
+    r := extensions.http(('GET', u || '/api/v1/companies',
+           array[extensions.http_header('Authorization', 'Bearer ' || k)], null, null)::extensions.http_request);
+  exception when others then
+    raise exception 'Could not reach the CRM at % (%). Try again in a minute.', u, left(sqlerrm, 120);
+  end;
+  if r.status = 401 then raise exception 'The CRM did not accept the key. The key here must be the same as PAYROLL_API_TOKEN in the CRM.'; end if;
+  if r.status = 503 then raise exception 'The CRM is not ready: PAYROLL_API_TOKEN is not set in the CRM yet.'; end if;
+  if r.status <> 200 then raise exception 'The CRM did not answer properly (status %). Try again in a minute.', r.status; end if;
+  begin j := r.content::jsonb; exception when others then j := null; end;
+  if j is null or jsonb_typeof(j -> 'companies') <> 'array' then raise exception 'The CRM sent something unexpected. Check the CRM address.'; end if;
+  return jsonb_build_object('companies', j -> 'companies', 'count', jsonb_array_length(j -> 'companies'), 'at', now());
+end $fn$;
+revoke all on function public.pc_crm_companies() from public, anon;
+grant execute on function public.pc_crm_companies() to authenticated;
 </script>
 <script id="base-sql" type="text/plain">-- =====================================================================
 -- Client Payroll Portal: database setup (run once in Supabase > SQL Editor)
@@ -2705,7 +2798,8 @@ $("ml-full").addEventListener("click",function(){
   var sql="-- Payroll Centre: COMPLETE setup for a new Supabase project\n-- Paste in Supabase > SQL Editor > New query and click Run. If asked about RLS, choose \"Run without RLS\".\n\n"+
     $("base-sql").textContent.split("you@yourfirm.ca").join(admin)+"\n\n"+
     $("mail-sql").textContent.split("@@TENANT@@").join(t).split("@@CLIENT@@").join(c).split("@@SECRET@@").join(key).split("@@SENDER@@").join(from)+"\n\n"+
-    $("cloud-sql").textContent.split("@@OWNER@@").join(admin);
+    $("cloud-sql").textContent.split("@@OWNER@@").join(admin)+"\n\n"+
+    $("crm-script").textContent;
   $("ml-sqlbox").hidden=false; $("ml-sqltext").value=sql; $("ml-key").value=""; $("ml-sqltext").select(); try{ document.execCommand("copy"); }catch(e){}
   if(navigator.clipboard) navigator.clipboard.writeText(sql).catch(function(){});
   msg("Complete setup script copied. Paste it in the NEW project's SQL Editor and click Run.","ok");
@@ -3066,9 +3160,124 @@ render=function(){ _render0(); cloudBadge(); };
 /* start: after load, sync if this computer uses the shared records */
 setTimeout(function(){ if(cloudOn()) cloudSync(); },1500);
 
+/* ===================== MMTAX CRM: company names come from the CRM ===================== */
+/* Owner, 2026-11-28: the CRM is the master for company information; "I want the CRM name to replace the payroll".
+   A payroll company is linked to its CRM company by the CRM's permanent ID (co.crmId). While linked, its name is the
+   CRM's name and follows every rename in the CRM. The CRM key stays in Supabase Vault: this page only calls
+   pc_crm_companies(), which asks the CRM on the server and returns CRM id + name of its active corporate clients. */
+var CRM={list:null,byId:{},at:null,err:"",busy:false,info:null};
+var CRM_EVERY=10*60*1000; /* check the CRM names every 10 minutes while the page is open */
+
+function crmNorm(s){ return String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim(); }
+function crmLinkedTo(id,exceptCo){ return store.companies.find(function(c){ return c.crmId!=null&&String(c.crmId)===String(id)&&c!==exceptCo; }); }
+function crmFor(co){ return co&&co.crmId!=null?CRM.byId[String(co.crmId)]||null:null; }
+/* a CRM company with exactly the same name (ignoring capitals and punctuation) that no other payroll company uses */
+function crmSuggest(co){ if(!CRM.list||co.crmId!=null) return null; var n=crmNorm(co.name); if(!n) return null;
+  var m=CRM.list.filter(function(x){ return crmNorm(x.name)===n&&!crmLinkedTo(x.id); }); return m.length===1?m[0]:null; }
+
+/* put the CRM names on every linked company; returns how many names changed */
+function crmApply(){ if(!CRM.list) return 0; var n=0;
+  store.companies.forEach(function(co){ var c=crmFor(co); if(c&&c.name&&co.name!==c.name){ co.name=c.name; n++; } });
+  if(n) persist(); return n; }
+
+async function crmFetch(quiet){
+  if(CRM.busy) return false; CRM.busy=true;
+  try{ if(!(await portalApi.session())){ CRM.err="Sign in under Settings to get the company names from the CRM."; return false; }
+    var r=await rpc("pc_crm_companies"), list=(r&&r.companies)||[], by={};
+    list.forEach(function(x){ by[String(x.id)]=x; });
+    CRM.list=list.slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }); CRM.byId=by; CRM.at=new Date(); CRM.err="";
+    var n=crmApply(); CRM.changed=n; if(n&&!quiet) msg(n+" company name"+(n>1?"s were":" was")+" updated from the CRM.","ok");
+    if(n) cloudRender(); return true;
+  }catch(e){ CRM.err=/pc_crm_companies|schema cache|function/i.test(e.message)?"The CRM link isn't set up in Supabase yet (run the CRM-link script below).":e.message; return false; }
+  finally{ CRM.busy=false; crmPaint(); } }
+
+/* link / unlink one payroll company */
+function crmLink(co,c){ if(!co||!c) return false; var other=crmLinkedTo(c.id,co);
+  if(other){ alert(c.name+" in the CRM is already linked to the payroll company "+(other.name||"(unnamed)")+". Unlink it there first."); return false; }
+  co.crmId=c.id; co.name=c.name; persist(); return true; }
+function crmUnlink(co){ delete co.crmId; persist(); }
+
+/* ---- Setup tab: "Company in the MMTAX CRM" ---- */
+function crmSetupPaint(){ var co=CO(), sel=$("cs-crm"), note=$("cs-crmnote"), nm=$("cs-name"); if(!co||!sel) return;
+  var linked=co.crmId!=null, c=crmFor(co), opts=['<option value="">Not linked to the CRM</option>'];
+  if(linked&&!c) opts.push('<option value="'+esc(co.crmId)+'">'+esc(co.name||"")+' (CRM #'+esc(co.crmId)+', not in the CRM list)</option>');
+  (CRM.list||[]).forEach(function(x){ var other=crmLinkedTo(x.id,co); opts.push('<option value="'+esc(x.id)+'"'+(other?" disabled":"")+'>'+esc(x.name)+(other?" (linked to another payroll company)":"")+'</option>'); });
+  if(!CRM.list&&!linked) opts.push('<option value="" disabled>'+(CRM.err?"The CRM list could not be loaded":"Loading the CRM list…")+'</option>');
+  sel.innerHTML=opts.join(""); sel.value=linked?String(co.crmId):"";
+  nm.readOnly=linked; nm.title=linked?"The name comes from the CRM. Change it in the CRM.":"";
+  var sug=crmSuggest(co);
+  note.innerHTML=linked?(c?'<span class="pill ok">Linked</span> The name comes from the CRM (CRM #'+esc(co.crmId)+'). To change it, change it in the CRM.'
+      :'<span class="pill warn">Not in the CRM list</span> This company is archived, deleted or a lead in the CRM'+(CRM.list?"":" (or the list could not be loaded)")+'. The last CRM name is kept.')
+    :(CRM.err?'<span class="sub">'+esc(CRM.err)+'</span>':sug?'Same name in the CRM: <button type="button" class="linkbtn" id="cs-crmsug">Link to '+esc(sug.name)+'</button>':'Pick the company from the CRM list: its name will replace the payroll name.');
+  var b=$("cs-crmsug"); if(b) b.onclick=function(){ if(crmLink(co,sug)){ render(); msg("Linked to the CRM.","ok"); } };
+}
+$("cs-crm").addEventListener("change",function(){ var co=CO(), v=this.value; if(!co) return;
+  if(!v){ if(co.crmId!=null&&confirm("Unlink "+(co.name||"this company")+" from the CRM?\n\nIts name stays as it is, but it will no longer follow the CRM.")) crmUnlink(co); render(); return; }
+  var c=CRM.byId[v]; if(!c){ render(); return; }
+  var ask=co.name&&co.name!==c.name?"Link to \""+c.name+"\" in the CRM?\n\nThe payroll name \""+co.name+"\" will be replaced by the CRM name on pay stubs, PD7As, emails and the client portal.":"Link to \""+c.name+"\" in the CRM?";
+  if(confirm(ask)&&crmLink(co,c)) msg("Linked to the CRM: the name is now "+c.name+".","ok"); render(); });
+var _renderSetupCrm=renderSetup;
+renderSetup=function(){ _renderSetupCrm(); crmSetupPaint(); if(!CRM.list&&!CRM.err) crmFetch(true); };
+
+/* ---- Settings: connection + check table ---- */
+function crmRows(){ var cos=store.companies.filter(function(c){ return !c.archived&&(c.name||"").trim()||c.crmId!=null; });
+  return cos.sort(function(a,b){ var r=function(c){ return c.crmId==null?(crmSuggest(c)?1:0):crmFor(c)?3:2; }; return r(a)-r(b)||String(a.name).localeCompare(String(b.name)); }); }
+function crmPaint(){ if(!$("crm-rows")) return; if(!$("v-set").hidden) crmSettingsPaint(); if(view.page==="co"&&view.tab==="setup") crmSetupPaint(); }
+function crmSettingsPaint(){
+  var info=CRM.info, st=$("crm-status"), rows=crmRows(), sugs=rows.filter(function(c){ return crmSuggest(c); });
+  var nLinked=rows.filter(function(c){ return c.crmId!=null; }).length;
+  st.innerHTML=CRM.err?'<span class="pill warn">'+esc(CRM.err)+'</span>'
+    :CRM.list?'<span class="pill ok">Connected</span> <span class="sub">'+CRM.list.length+' companies in the CRM · '+nLinked+' of '+rows.length+' payroll companies linked · checked '+CRM.at.toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"})+'</span>'
+    :'<span class="pill idle">'+(info&&info.url?"Not checked yet":"Not set up")+'</span>';
+  if(info&&info.url&&!$("crm-url").value&&document.activeElement!==$("crm-url")) $("crm-url").value=info.url;
+  $("crm-key").placeholder=info&&info.key?"a key is saved: leave blank to keep it":"paste the CRM key";
+  var lb=$("crm-linkall"); lb.hidden=!sugs.length||isStaff(); lb.textContent="Link all "+sugs.length+" with the same name";
+  var staff=isStaff();
+  $("crm-rows").innerHTML=rows.map(function(co){ var c=crmFor(co), sug=crmSuggest(co), s;
+    if(co.crmId!=null) s=c?'<span class="pill ok">Linked</span> <button class="linkbtn" data-crmun="'+esc(co.id)+'">Unlink</button>':'<span class="pill warn">Not in the CRM list</span> <span class="sub">archived, deleted or a lead in the CRM; last name kept</span> <button class="linkbtn" data-crmun="'+esc(co.id)+'">Unlink</button>';
+    else s=sug?'<button class="ghost sm" data-crmlink="'+esc(co.id)+'" data-crmid="'+esc(sug.id)+'">Link</button> <span class="sub">same name in the CRM</span>':'<span class="pill idle">Not linked</span> <a href="#" class="linkbtn" data-crmopen="'+esc(co.id)+'">Pick it on the Setup tab</a>';
+    if(staff) s=s.replace(/ ?<(button|a) [^>]*>[^<]*<\/(button|a)>/g,"");
+    return '<tr><td>'+esc(co.name||"(unnamed company)")+(co.archived?' <span class="sub">(archived)</span>':"")+'</td><td>'+(c?esc(c.name)+' <span class="sub">CRM #'+esc(c.id)+'</span>':co.crmId!=null?'<span class="sub">CRM #'+esc(co.crmId)+'</span>':sug?esc(sug.name):'<span class="sub">–</span>')+'</td><td>'+s+'</td></tr>'; }).join("")
+    ||'<tr><td colspan="3" class="empty">No payroll companies yet.</td></tr>';
+}
+$("crm-rows").addEventListener("click",function(ev){ var a=ev.target.closest("[data-crmlink]"), u=ev.target.closest("[data-crmun]"), o=ev.target.closest("[data-crmopen]");
+  var find=function(id){ return store.companies.find(function(c){ return c.id===id; }); };
+  if(a){ var co=find(a.dataset.crmlink), c=CRM.byId[a.dataset.crmid]; if(co&&c&&crmLink(co,c)) msg(co.name+" is linked to the CRM.","ok"); crmSettingsPaint(); }
+  if(u){ var cu=find(u.dataset.crmun); if(cu&&confirm("Unlink "+(cu.name||"this company")+" from the CRM?\n\nIts name stays as it is, but it will no longer follow the CRM.")){ crmUnlink(cu); crmSettingsPaint(); } }
+  if(o){ ev.preventDefault(); openCo(o.dataset.crmopen,"setup"); } });
+$("crm-linkall").addEventListener("click",function(){ var sugs=crmRows().map(function(co){ return [co,crmSuggest(co)]; }).filter(function(p){ return p[1]; });
+  if(!sugs.length||!confirm("Link "+sugs.length+" payroll compan"+(sugs.length>1?"ies":"y")+" to the CRM company with the same name?\n\n"+sugs.map(function(p){ return "• "+p[0].name; }).slice(0,30).join("\n")+(sugs.length>30?"\n…":""))) return;
+  sugs.forEach(function(p){ if(!crmLinkedTo(p[1].id,p[0])){ p[0].crmId=p[1].id; p[0].name=p[1].name; } }); persist(); crmSettingsPaint(); msg(sugs.length+" companies linked to the CRM.","ok"); });
+$("crm-save").addEventListener("click",busy($("crm-save"),async function(){
+  if(!(await portalApi.session())){ alert("Sign in above first."); return; }
+  var url=$("crm-url").value.trim(), key=$("crm-key").value.trim();
+  try{ CRM.info=await rpc("pc_crm_save",{p_url:url,p_key:key}); }
+  catch(e){ alert(/pc_crm_save|schema cache|function/i.test(e.message)?"The CRM link isn't set up in Supabase yet. Click \"Copy the CRM-link script\", run it in Supabase › SQL Editor, then try again.":e.message); return; }
+  finally{ $("crm-key").value=""; }
+  $("crm-url").value=CRM.info.url; var ok=await crmFetch(); crmSettingsPaint();
+  msg(ok?"CRM connection saved: "+CRM.list.length+" companies in the CRM.":"Saved, but the CRM could not be read: "+CRM.err,ok?"ok":""); }));
+$("crm-check").addEventListener("click",busy($("crm-check"),async function(){ if(await crmFetch(true)) msg(CRM.changed?CRM.changed+" company name"+(CRM.changed>1?"s were":" was")+" updated from the CRM.":"Names checked: every linked company already has its CRM name.","ok"); else alert(CRM.err); }));
+$("crm-sql").addEventListener("click",function(){ var sql=$("crm-script").textContent; $("crm-sqlbox").hidden=false; $("crm-sqltext").value=sql; $("crm-sqltext").select();
+  try{ document.execCommand("copy"); }catch(e){} if(navigator.clipboard) navigator.clipboard.writeText(sql).catch(function(){}); msg("Script copied: paste it in Supabase › SQL Editor and click Run.","ok"); });
+async function crmLoadInfo(){ try{ if(!(await portalApi.session())) return; CRM.info=await rpc("pc_crm_info"); }catch(e){ CRM.info=null; } crmPaint(); }
+var _renderSettingsCrm=renderSettings;
+renderSettings=function(){ _renderSettingsCrm(); crmSettingsPaint(); crmLoadInfo(); if(!CRM.list&&!CRM.err) crmFetch(true); };
+
+/* "who changed what": say when the link or a CRM name changed */
+var _changeNoteCrm=changeNote;
+changeNote=function(oldC,newC){ var base=_changeNoteCrm(oldC,newC); if(!oldC) return base; var extra=null;
+  if(String(oldC.crmId==null?"":oldC.crmId)!==String(newC.crmId==null?"":newC.crmId)) extra=newC.crmId!=null?"Linked to the CRM (CRM #"+newC.crmId+")":"Unlinked from the CRM";
+  else if(newC.crmId!=null&&oldC.name!==newC.name) extra="Name updated from the CRM";
+  if(!extra) return base; base=base==="Updated"||base==="Setup changed (name)"?"":base.replace(/^Setup changed \(name\)(; )?/,"");
+  return [extra].concat(base?[base]:[]).join("; "); };
+
+/* check the CRM names soon after opening, then every 10 minutes */
+setTimeout(function(){ crmFetch(true); },4000);
+setInterval(function(){ if(!document.hidden) crmFetch(true); },CRM_EVERY);
+
 })();
 </script>
-<script>window.__BUILD="d7bb918ed952";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="007878e70db2";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
