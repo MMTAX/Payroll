@@ -583,7 +583,7 @@ create table if not exists public.portal_sessions (
 alter table public.portal_sessions enable row level security;
 
 create or replace function public.sha_hex(p text) returns text
-language sql immutable as $fn$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $fn$;
+language sql immutable set search_path = '' as $fn$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $fn$;  -- fixed search path (Supabase advisor, Nov 28)
 
 -- Step 1: the client types their email; if it belongs to a company, a 6-digit code is emailed
 create or replace function public.portal_request_code(p_email text) returns jsonb
@@ -1150,7 +1150,7 @@ create table if not exists public.submissions (
 
 -- Helper checks (run with the signed-in user's verified email)
 create or replace function public.my_email() returns text
-  language sql stable as $$ select lower(coalesce(auth.jwt() ->> 'email', '')) $$;
+  language sql stable set search_path = '' as $$ select lower(coalesce(auth.jwt() ->> 'email', '')) $$;  -- fixed search path (Supabase advisor, Nov 28)
 
 create or replace function public.is_admin() returns boolean
   language sql stable security definer set search_path = public as
@@ -3177,9 +3177,14 @@ var CRM_EVERY=10*60*1000; /* check the CRM names every 10 minutes while the page
 function crmNorm(s){ return String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim(); }
 function crmLinkedTo(id,exceptCo){ return store.companies.find(function(c){ return c.crmId!=null&&String(c.crmId)===String(id)&&c!==exceptCo; }); }
 function crmFor(co){ return co&&co.crmId!=null?CRM.byId[String(co.crmId)]||null:null; }
+/* the CRM names by their plain form, built once per CRM list (owner FM, 2026-11-29: faster check list) */
+var CRM_IDX={list:null,byNorm:{}};
+function crmByNorm(){ if(CRM_IDX.list!==CRM.list){ CRM_IDX={list:CRM.list,byNorm:{}}; (CRM.list||[]).forEach(function(x){ var k=crmNorm(x.name); (CRM_IDX.byNorm[k]=CRM_IDX.byNorm[k]||[]).push(x); }); } return CRM_IDX.byNorm; }
+/* CRM id -> the payroll company linked to it */
+function crmLinkedMap(){ var m={}; store.companies.forEach(function(c){ if(c.crmId!=null) m[String(c.crmId)]=c; }); return m; }
 /* a CRM company with exactly the same name (ignoring capitals and punctuation) that no other payroll company uses */
-function crmSuggest(co){ if(!CRM.list||co.crmId!=null) return null; var n=crmNorm(co.name); if(!n) return null;
-  var m=CRM.list.filter(function(x){ return crmNorm(x.name)===n&&!crmLinkedTo(x.id); }); return m.length===1?m[0]:null; }
+function crmSuggest(co,linked){ if(!CRM.list||co.crmId!=null) return null; var n=crmNorm(co.name); if(!n) return null; linked=linked||crmLinkedMap();
+  var m=(crmByNorm()[n]||[]).filter(function(x){ return !linked[String(x.id)]; }); return m.length===1?m[0]:null; }
 
 /* put the CRM names on every linked company; returns how many names changed */
 function crmApply(){ if(!CRM.list) return 0; var n=0;
@@ -3207,7 +3212,8 @@ function crmUnlink(co){ delete co.crmId; persist(); }
 function crmSetupPaint(){ var co=CO(), sel=$("cs-crm"), note=$("cs-crmnote"), nm=$("cs-name"); if(!co||!sel) return;
   var linked=co.crmId!=null, c=crmFor(co), opts=['<option value="">Not linked to the CRM</option>'];
   if(linked&&!c) opts.push('<option value="'+esc(co.crmId)+'">'+esc(co.name||"")+' (CRM #'+esc(co.crmId)+', not in the CRM list)</option>');
-  (CRM.list||[]).forEach(function(x){ var other=crmLinkedTo(x.id,co); opts.push('<option value="'+esc(x.id)+'"'+(other?" disabled":"")+'>'+esc(x.name)+(other?" (linked to another payroll company)":"")+'</option>'); });
+  var lk=crmLinkedMap();
+  (CRM.list||[]).forEach(function(x){ var o=lk[String(x.id)], other=o&&o!==co?o:null; opts.push('<option value="'+esc(x.id)+'"'+(other?" disabled":"")+'>'+esc(x.name)+(other?" (linked to another payroll company)":"")+'</option>'); });
   if(!CRM.list&&!linked) opts.push('<option value="" disabled>'+(CRM.err?"The CRM list could not be loaded":"Loading the CRM list…")+'</option>');
   sel.innerHTML=opts.join(""); sel.value=linked?String(co.crmId):"";
   nm.readOnly=linked; nm.title=linked?"The name comes from the CRM. Change it in the CRM.":"";
@@ -3226,11 +3232,12 @@ var _renderSetupCrm=renderSetup;
 renderSetup=function(){ _renderSetupCrm(); crmSetupPaint(); if(!CRM.list&&!CRM.err) crmFetch(true); };
 
 /* ---- Settings: connection + check table ---- */
-function crmRows(){ var cos=store.companies.filter(function(c){ return !c.archived&&(c.name||"").trim()||c.crmId!=null; });
-  return cos.sort(function(a,b){ var r=function(c){ return c.crmId==null?(crmSuggest(c)?1:0):crmFor(c)?3:2; }; return r(a)-r(b)||String(a.name).localeCompare(String(b.name)); }); }
+function crmRows(linked){ linked=linked||crmLinkedMap(); var cos=store.companies.filter(function(c){ return !c.archived&&(c.name||"").trim()||c.crmId!=null; });
+  var rank=new Map(cos.map(function(c){ return [c,c.crmId==null?(crmSuggest(c,linked)?1:0):crmFor(c)?3:2]; })); /* worked out once per company */
+  return cos.sort(function(a,b){ return rank.get(a)-rank.get(b)||String(a.name).localeCompare(String(b.name)); }); }
 function crmPaint(){ if(!$("crm-rows")) return; if(!$("v-set").hidden) crmSettingsPaint(); if(view.page==="co"&&view.tab==="setup") crmSetupPaint(); }
 function crmSettingsPaint(){
-  var info=CRM.info, st=$("crm-status"), rows=crmRows(), sugs=rows.filter(function(c){ return crmSuggest(c); });
+  var info=CRM.info, st=$("crm-status"), linked=crmLinkedMap(), rows=crmRows(linked), sug=new Map(rows.map(function(c){ return [c,crmSuggest(c,linked)]; })), sugs=rows.filter(function(c){ return sug.get(c); });
   var nLinked=rows.filter(function(c){ return c.crmId!=null; }).length;
   st.innerHTML=CRM.err?'<span class="pill warn">'+esc(CRM.err)+'</span>'
     :CRM.list?'<span class="pill ok">Connected</span> <span class="sub">'+CRM.list.length+' companies in the CRM · '+nLinked+' of '+rows.length+' payroll companies linked · checked '+CRM.at.toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"})+'</span>'
@@ -3239,11 +3246,11 @@ function crmSettingsPaint(){
   $("crm-key").placeholder=info&&info.key?"a key is saved: leave blank to keep it":"paste the CRM key";
   var lb=$("crm-linkall"); lb.hidden=!sugs.length||isStaff(); lb.textContent="Link all "+sugs.length+" with the same name";
   var staff=isStaff();
-  $("crm-rows").innerHTML=rows.map(function(co){ var c=crmFor(co), sug=crmSuggest(co), s;
+  $("crm-rows").innerHTML=rows.map(function(co){ var c=crmFor(co), sg=sug.get(co), s;
     if(co.crmId!=null) s=c?'<span class="pill ok">Linked</span> <button class="linkbtn" data-crmun="'+esc(co.id)+'">Unlink</button>':'<span class="pill warn">Not in the CRM list</span> <span class="sub">archived, deleted or a lead in the CRM; last name kept</span> <button class="linkbtn" data-crmun="'+esc(co.id)+'">Unlink</button>';
-    else s=sug?'<button class="ghost sm" data-crmlink="'+esc(co.id)+'" data-crmid="'+esc(sug.id)+'">Link</button> <span class="sub">same name in the CRM</span>':'<span class="pill idle">Not linked</span> <a href="#" class="linkbtn" data-crmopen="'+esc(co.id)+'">Pick it on the Setup tab</a>';
+    else s=sg?'<button class="ghost sm" data-crmlink="'+esc(co.id)+'" data-crmid="'+esc(sg.id)+'">Link</button> <span class="sub">same name in the CRM</span>':'<span class="pill idle">Not linked</span> <a href="#" class="linkbtn" data-crmopen="'+esc(co.id)+'">Pick it on the Setup tab</a>';
     if(staff) s=s.replace(/ ?<(button|a) [^>]*>[^<]*<\/(button|a)>/g,"");
-    return '<tr><td>'+esc(co.name||"(unnamed company)")+(co.archived?' <span class="sub">(archived)</span>':"")+'</td><td>'+(c?esc(c.name)+' <span class="sub">CRM #'+esc(c.id)+'</span>':co.crmId!=null?'<span class="sub">CRM #'+esc(co.crmId)+'</span>':sug?esc(sug.name):'<span class="sub">–</span>')+'</td><td>'+s+'</td></tr>'; }).join("")
+    return '<tr><td>'+esc(co.name||"(unnamed company)")+(co.archived?' <span class="sub">(archived)</span>':"")+'</td><td>'+(c?esc(c.name)+' <span class="sub">CRM #'+esc(c.id)+'</span>':co.crmId!=null?'<span class="sub">CRM #'+esc(co.crmId)+'</span>':sg?esc(sg.name):'<span class="sub">–</span>')+'</td><td>'+s+'</td></tr>'; }).join("")
     ||'<tr><td colspan="3" class="empty">No payroll companies yet.</td></tr>';
 }
 $("crm-rows").addEventListener("click",function(ev){ var a=ev.target.closest("[data-crmlink]"), u=ev.target.closest("[data-crmun]"), o=ev.target.closest("[data-crmopen]");
@@ -3251,7 +3258,7 @@ $("crm-rows").addEventListener("click",function(ev){ var a=ev.target.closest("[d
   if(a){ var co=find(a.dataset.crmlink), c=CRM.byId[a.dataset.crmid]; if(co&&c&&crmLink(co,c)) msg(co.name+" is linked to the CRM.","ok"); crmSettingsPaint(); }
   if(u){ var cu=find(u.dataset.crmun); if(cu&&confirm("Unlink "+(cu.name||"this company")+" from the CRM?\n\nIts name stays as it is, but it will no longer follow the CRM.")){ crmUnlink(cu); crmSettingsPaint(); } }
   if(o){ ev.preventDefault(); openCo(o.dataset.crmopen,"setup"); } });
-$("crm-linkall").addEventListener("click",function(){ var sugs=crmRows().map(function(co){ return [co,crmSuggest(co)]; }).filter(function(p){ return p[1]; });
+$("crm-linkall").addEventListener("click",function(){ var lk=crmLinkedMap(), sugs=crmRows(lk).map(function(co){ return [co,crmSuggest(co,lk)]; }).filter(function(p){ return p[1]; });
   if(!sugs.length||!confirm("Link "+sugs.length+" payroll compan"+(sugs.length>1?"ies":"y")+" to the CRM company with the same name?\n\n"+sugs.map(function(p){ return "• "+p[0].name; }).slice(0,30).join("\n")+(sugs.length>30?"\n…":""))) return;
   sugs.forEach(function(p){ if(!crmLinkedTo(p[1].id,p[0])){ p[0].crmId=p[1].id; p[0].name=p[1].name; } }); persist(); crmSettingsPaint(); msg(sugs.length+" companies linked to the CRM.","ok"); });
 $("crm-save").addEventListener("click",busy($("crm-save"),async function(){
@@ -3321,7 +3328,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="1571cdadcc5e";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="e6bf3ffad0d0";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
