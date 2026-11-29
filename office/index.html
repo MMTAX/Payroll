@@ -3294,7 +3294,7 @@ $("crm-save").addEventListener("click",busy($("crm-save"),async function(){
   finally{ $("crm-key").value=""; }
   $("crm-url").value=CRM.info.url; var ok=await crmFetch(); crmSettingsPaint();
   msg(ok?"CRM connection saved: "+CRM.list.length+" companies in the CRM.":"Saved, but the CRM could not be read: "+CRM.err,ok?"ok":""); }));
-$("crm-check").addEventListener("click",busy($("crm-check"),async function(){ if(await crmFetch(true)) msg(CRM.changed?CRM.changed+" company name"+(CRM.changed>1?"s were":" was")+" updated from the CRM.":"Names checked: every linked company already has its CRM name.","ok"); else alert(CRM.err); }));
+$("crm-check").addEventListener("click",busy($("crm-check"),async function(){ CRM_PUSH.failAt=0; /* a person asked: retry a failed send of the counts now (owner FM, 2026-11-29) */ if(await crmFetch(true)) msg(CRM.changed?CRM.changed+" company name"+(CRM.changed>1?"s were":" was")+" updated from the CRM.":"Names checked: every linked company already has its CRM name.","ok"); else alert(CRM.err); }));
 $("crm-sql").addEventListener("click",function(){ var sql=$("crm-script").textContent; $("crm-sqlbox").hidden=false; $("crm-sqltext").value=sql; $("crm-sqltext").select();
   try{ document.execCommand("copy"); }catch(e){} if(navigator.clipboard) navigator.clipboard.writeText(sql).catch(function(){}); msg("Script copied: paste it in Supabase › SQL Editor and click Run.","ok"); });
 async function crmLoadInfo(){ try{ if(!(await portalApi.session())) return; CRM.info=await rpc("pc_crm_info"); }catch(e){ CRM.info=null; } crmPaint(); }
@@ -3374,7 +3374,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="5c27b51aa917";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="8f2c768949d7";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
