@@ -1081,6 +1081,31 @@ begin
 end $fn$;
 revoke all on function public.pc_crm_companies() from public, anon;
 grant execute on function public.pc_crm_companies() to authenticated;
+
+-- Payroll's three dashboard counts → the CRM dashboard (owner FM, 2026-11-29: "these dashboard in the payroll center
+-- to be in the dashboard of the CRM as well"; OK that they update whenever Payroll Centre is open). Numbers only.
+create or replace function public.pc_crm_push_counts(p_reminders int, p_review int, p_approved int) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare u text; k text; r extensions.http_response;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  if p_reminders is null or p_review is null or p_approved is null or least(p_reminders, p_review, p_approved) < 0 then
+    raise exception 'The counts must be whole numbers, 0 or more.';
+  end if;
+  u := public.crm_secret('crm_url'); k := public.crm_secret('crm_key');
+  if u is null or k is null then return jsonb_build_object('sent', false, 'why', 'The CRM connection is not set up.'); end if;
+  begin
+    perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '15');
+    r := extensions.http(('POST', u || '/api/v1/payroll-summary',
+           array[extensions.http_header('Authorization', 'Bearer ' || k)], 'application/json',
+           jsonb_build_object('reminders_due', p_reminders, 'to_review', p_review, 'approved_no_stubs', p_approved)::text)::extensions.http_request);
+  exception when others then
+    return jsonb_build_object('sent', false, 'why', left(sqlerrm, 120));
+  end;
+  return jsonb_build_object('sent', r.status = 200, 'status', r.status);
+end $fn$;
+revoke all on function public.pc_crm_push_counts(int, int, int) from public, anon;
+grant execute on function public.pc_crm_push_counts(int, int, int) to authenticated;
 </script>
 <script id="base-sql" type="text/plain">-- =====================================================================
 -- Client Payroll Portal: database setup (run once in Supabase > SQL Editor)
@@ -3198,7 +3223,7 @@ async function crmFetch(quiet){
     list.forEach(function(x){ by[String(x.id)]=x; });
     CRM.list=list.slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }); CRM.byId=by; CRM.at=new Date(); CRM.err="";
     var n=crmApply(); CRM.changed=n; if(n&&!quiet) msg(n+" company name"+(n>1?"s were":" was")+" updated from the CRM.","ok");
-    if(n) cloudRender(); return true;
+    if(n) cloudRender(); crmPushCounts(); return true;
   }catch(e){ CRM.err=/pc_crm_companies|schema cache|function/i.test(e.message)?"The CRM link isn't set up in Supabase yet (run the CRM-link script below).":e.message; return false; }
   finally{ CRM.busy=false; crmPaint(); } }
 
@@ -3284,6 +3309,27 @@ changeNote=function(oldC,newC){ var base=_changeNoteCrm(oldC,newC); if(!oldC) re
   if(!extra) return base; base=base==="Updated"||base==="Setup changed (name)"?"":base.replace(/^Setup changed \(name\)(; )?/,"");
   return [extra].concat(base?[base]:[]).join("; "); };
 
+/* ---- payroll's three dashboard counts → the CRM dashboard (owner FM, 2026-11-29) ----
+   The same counts as this page's dashboard cards (Reminders due, Submissions to review, Approved: paystubs not generated).
+   Sent through the payroll database (pc_crm_push_counts, CRM key in Vault) when they change, and at least every 10 minutes
+   while the page is open on an office computer. Numbers only. */
+var CRM_PUSH={last:"",at:0,failAt:0,busy:false};
+function crmCounts(){ var now=today(), k={rem:0,sub:0,app:0};
+  store.companies.forEach(function(co){ if(co.archived) return; var per=nextPeriod(co), st=per?statusOf(co,per):"setup", dl=per?deadline(co,per):"";
+    if(per&&(st==="open")&&diffDays(dl,now)<=N(S("remindDays"))) k.rem++; if(st==="submitted") k.sub++; if(st==="approved") k.app++; });
+  return k; }
+async function crmPushCounts(force){
+  if(CRM_PUSH.busy||!cloudOn()||!CRM.list) return; /* only on the shared records, with a working CRM connection */
+  var k=crmCounts(), key=JSON.stringify(k), t=Date.now();
+  if(!force&&key===CRM_PUSH.last&&t-CRM_PUSH.at<10*60*1000) return;
+  if(!force&&t-CRM_PUSH.failAt<10*60*1000) return; /* a failed send waits 10 minutes */
+  CRM_PUSH.busy=true;
+  try{ var r=await rpc("pc_crm_push_counts",{p_reminders:k.rem,p_review:k.sub,p_approved:k.app});
+    if(r&&r.sent){ CRM_PUSH.last=key; CRM_PUSH.at=t; CRM_PUSH.failAt=0; } else CRM_PUSH.failAt=t; }
+  catch(e){ CRM_PUSH.failAt=t; }
+  finally{ CRM_PUSH.busy=false; } }
+setInterval(function(){ if(!document.hidden) crmPushCounts(); },60*1000);
+
 /* check the CRM names soon after opening, then every 10 minutes */
 setTimeout(function(){ crmFetch(true); },4000);
 setInterval(function(){ if(!document.hidden) crmFetch(true); },CRM_EVERY);
@@ -3328,7 +3374,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="e6bf3ffad0d0";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="5c27b51aa917";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
