@@ -244,6 +244,11 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
 
     <div class="panel co-pane" id="co-run">
       <div class="phead"><select id="run-sel" style="min-width:360px" aria-label="Pay period"></select><span id="run-pill"></span></div>
+      <div id="run-mv" hidden style="margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)">
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label style="margin:0">Pay date for <span id="run-mvper"></span><input type="date" id="run-mvdate"></label>
+        <button type="button" class="sm" id="run-mvsave">Save pay date</button><button type="button" class="ghost sm" id="run-mvback">Back to the usual date</button><button type="button" class="linkbtn" id="run-mvx">Cancel</button></div>
+        <p class="sub" id="run-mvnote" style="margin:8px 0 0">CRA counts a pay in the year of its pay date. Example: a pay of Dec 16 to Dec 31 paid on Dec 31 is in that year's T4 and December PD7A.</p>
+      </div>
       <div class="actions" id="run-acts" style="margin-bottom:10px">
         <button type="button" class="ghost sm" id="run-remind">Prepare reminder email</button>
         <button type="button" class="linkbtn" id="run-sheet" title="Only for a client who cannot use the portal">Excel sheet (backup)</button>
@@ -1646,11 +1651,14 @@ function normStart(freq,s){ var d=pd(s); if(!d) return ""; if(freq==="semimonthl
 /* all periods from the company's first period, up to `until` pay date (+ some ahead) */
 function calendar(co,until){
   var out=[], s=normStart(co.freq,co.firstStart), off=diffDays(co.firstPay,periodEnd(co.freq,s));
+  /* one pay date moved, e.g. Jan 1 (holiday) paid on Dec 31 so it counts in the old year (owner FM, 2026-12-07) */
+  var mv=co.payMoves||{};
   if(!s||!co.firstPay) return out;
   for(var i=0;i<600;i++){
     var e=periodEnd(co.freq,s), pay=addDays(e,off);
     if(co.freq==="weekly"||co.freq==="biweekly") pay=addDays(co.firstPay,i*FREQ[co.freq].days);
-    out.push({start:s,end:e,payDate:pay,key:pay});
+    var usual=null; if(mv[pay]){ usual=pay; pay=mv[pay]; }
+    out.push({start:s,end:e,payDate:pay,key:pay,usual:usual});
     if(until&&pay>until) break;
     s=addDays(e,1);
   }
@@ -2319,7 +2327,7 @@ function renderRun(){
   var per=curPer(co); view.per=per.payDate;
   $("run-sel").innerHTML=pl.list.map(function(p){ var st=statusOf(co,p); return '<option value="'+p.payDate+'"'+(p.payDate===per.payDate?" selected":"")+">#"+p.no+" · paid "+longDate(p.payDate)+" ("+periodText(p.start,p.end,"–")+") · "+STATUS[st][0]+(pl.nxt&&p.payDate===pl.nxt.payDate?" · next":"")+"</option>"; }).join("");
   var run=runFor(co,per), st=statusOf(co,per), locked=run&&(run.status==="approved"||run.status==="paid");
-  $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">Client deadline '+longDate(deadline(co,per))+" · CRA due "+longDate(dueDate(co,per.payDate))+"</span>";
+  $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">Client deadline '+longDate(deadline(co,per))+" · CRA due "+longDate(dueDate(co,per.payDate))+"</span>"+(locked?"":' <button type="button" class="linkbtn" data-mvdate="1">Change pay date</button>')+(per.usual?'<div class="sub" style="margin-top:4px">Pay date moved from '+longDate(per.usual)+" (usual date).</div>":"");
   if(!RATES[yearOf(per.payDate)]) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates. Get the updated Payroll Centre before approving.</div>';
   $("run-approve").hidden=!!locked; $("run-unapprove").hidden=!(run&&run.status==="approved");
   $("run-gen").hidden=!(run&&run.status==="approved"); $("run-reopen").hidden=!(run&&run.status==="paid");
@@ -2356,7 +2364,7 @@ function renderRun(){
   else if(run&&run.status==="paid"&&run.versions&&run.versions.length){ var lv=run.versions[run.versions.length-1], rv=run.revised||{}; corr='<div class="subbox sub"><b>Corrected</b> '+esc(new Date(lv.at).toLocaleString("en-CA"))+(lv.reason?" · "+esc(lv.reason):"")+(rv.names&&rv.names.length?" · revised paystubs for "+esc(rv.names.join(", ")):"")+(rv.removed&&rv.removed.length?" · removed: "+esc(rv.removed.join(", ")):"")+". The original version is kept in History.</div>"; }
   $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt?'<div class="subbox sub">Reminder with the submission sheet prepared '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client.</div>":""));
 }
-$("run-sel").addEventListener("change",function(){ view.per=this.value; renderRun(); });
+$("run-sel").addEventListener("change",function(){ view.per=this.value; $("run-mv").hidden=true; renderRun(); });
 $("run-body").addEventListener("input",function(ev){ var t=ev.target, tr=t.closest("[data-emp]"); if(!tr||!t.dataset.k) return;
   if(/^(hours|ot|vacHrs|sickHrs|holHrs|othHrs)$/.test(t.dataset.k)&&t.value.indexOf(",")>=0) t.value=t.value.replace(/,/g,"."); /* hours: "40,5" means 40.5 */
   editEntry(tr.dataset.emp,t.dataset.k,t.type==="checkbox"?t.checked:t.value); });
@@ -2874,6 +2882,37 @@ $("bk-file").addEventListener("change",async function(){ var f=this.files[0]; th
 
 (async function(){ await loadStore(); render(); })();
 window.__pc={store:function(){return store;},calcPay:calcPay,runCalc:runCalc,calendar:calendar,readXlsx:readXlsx,submissionWorkbook:submissionWorkbook,importSubmission:importSubmission,pd7aPdf:pd7aPdf,t4Data:t4Data,render:render,persistNow:persistNow,view:view};
+
+/* ---- change one pay date (owner FM, 2026-12-07: "THE PERIOD FROM DEC 16, DEC 31, WE WILL PAY IT IN 2026") ---- */
+async function movePayDate(co,per,nd){
+  var usual=per.usual||per.payDate;
+  if(!nd) return "Choose a date.";
+  if(nd===per.payDate) return true;
+  var cal=calendar(co,addDays(per.payDate,200)), i=cal.findIndex(function(p){ return p.payDate===per.payDate; }), prev=cal[i-1], next=cal[i+1];
+  if(prev&&nd<=prev.payDate) return "The pay date must be after the previous pay date ("+longDate(prev.payDate)+").";
+  if(next&&nd>=next.payDate) return "The pay date must be before the next pay date ("+longDate(next.payDate)+").";
+  if(co.runs.some(function(r){ return r.payDate===nd; })) return "There is already a pay run on "+longDate(nd)+".";
+  var run=runFor(co,per);
+  if(run&&(run.status==="approved"||run.status==="paid")) return run.status==="paid"?"This pay is already finished: its pay date cannot change.":"This pay is already approved. Click Undo approval first.";
+  if(nd!==usual&&yearOf(nd)!==yearOf(usual)&&!RATES[yearOf(nd)]) return "The CRA rates for "+yearOf(nd)+" are not loaded, so the pay date cannot be in "+yearOf(nd)+".";
+  /* the client's hours in the portal are kept under the pay date: don't move a pay the client already worked on */
+  if(typeof portalApi!=="undefined"){ try{ if(await portalApi.session()){ var sb=await portalApi.q(function(c){ return c.from("submissions").select("pay_date").eq("company_id",co.id).eq("pay_date",per.payDate); });
+    if(sb&&sb.length) return "The client already entered hours for this pay in the portal, so its pay date cannot change now."; } }catch(e){ console.error(e); } }
+  co.payMoves=Object.assign({},co.payMoves||{}); if(nd===usual) delete co.payMoves[usual]; else co.payMoves[usual]=nd;
+  var old=per.payDate;
+  if(run){ run.payDate=nd; run.year=yearOf(nd); var np=calendar(co,addDays(nd,40)).find(function(p){ return p.payDate===nd; }); if(np) run.no=np.no; }
+  if(typeof portalApi!=="undefined"){ portalApi.session().then(function(ss){ if(ss) return portalApi.q(function(c){ return c.from("mail_outbox").update({status:"cancelled"}).eq("company_id",co.id).eq("pay_date",old).eq("status","scheduled"); }); }).catch(function(e){ console.error(e); }); }
+  view.per=nd; persist(); return true;
+}
+function mvClose(){ $("run-mv").hidden=true; }
+$("run-pill").addEventListener("click",function(ev){ if(!ev.target.closest("[data-mvdate]")) return; var co=CO(), per=curPer(co);
+  $("run-mvper").textContent=periodText(per.start,per.end); $("run-mvdate").value=per.payDate; $("run-mvback").hidden=!per.usual;
+  if(per.usual) $("run-mvback").textContent="Back to the usual date ("+longDate(per.usual)+")"; $("run-mv").hidden=false; $("run-mvdate").focus(); });
+$("run-mvx").addEventListener("click",mvClose);
+async function mvSave(nd){ var co=CO(), per=curPer(co), r=await movePayDate(co,per,nd); if(r!==true){ alert(r); return; }
+  mvClose(); renderRun(); msg("Pay date is now "+longDate(view.per)+" ("+periodText(per.start,per.end)+"). It counts in "+yearOf(view.per)+".","ok"); }
+$("run-mvsave").addEventListener("click",function(){ mvSave($("run-mvdate").value); });
+$("run-mvback").addEventListener("click",function(){ var per=curPer(CO()); if(per.usual) mvSave(per.usual); });
 
 /* ===================== CLIENT PORTAL (private link per company; auto-import) ===================== */
 DEF_SET.portalUrl=""; DEF_SET.sbUrl=""; DEF_SET.sbKey=""; DEF_SET.adminEmail=""; DEF_SET.portalLogin="link";
@@ -3906,7 +3945,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="7e71ad7a4688";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="69cb406b94fa";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
