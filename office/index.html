@@ -279,9 +279,10 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
               <label style="margin:0">From<input type="date" id="stm-from"></label><label style="margin:0">To<input type="date" id="stm-to"></label>
               <label style="margin:0;min-width:200px">Employee<select id="stm-emp"></select></label>
-              <button type="button" class="sm" id="stm-pdf">PDF</button><button type="button" class="ghost sm" id="stm-xlsx">Excel</button>
+              <button type="button" class="sm" id="stm-run">Run</button><button type="button" class="ghost sm" id="stm-pdf">PDF</button><button type="button" class="ghost sm" id="stm-xlsx">Excel</button>
             </div>
-            <p class="sub" style="margin:8px 0 0">One line for each pay with a pay date in these dates: hours, gross, CPP, EI, tax, other deductions and net, with totals. "All employees" makes one file with every employee.</p>
+            <p class="sub" style="margin:8px 0 0">One line for each pay with a pay date in these dates: hours, gross, CPP, EI, tax, other deductions and net, with totals. "All employees" makes one file with every employee. Click Run to see it here first.</p>
+            <div id="stm-out"></div>
           </fieldset>
         </div>
         <div id="emp-form" hidden>
@@ -2726,7 +2727,7 @@ function deletePayRun(co,run){ if(!run) return;
   if(keys.length&&typeof portalApi!=="undefined") portalApi.session().then(function(ss){ if(ss) return portalApi.q(function(c){ return c.from("portal_docs").delete().eq("company_id",co.id).in("doc_key",keys); }); }).catch(function(e){ console.error(e); });
 }
 $("hist-file").addEventListener("click",function(){ var co=CO(); save(companyWorkbook(co),clean(co.name)+" - Payroll file "+today()+".xlsx"); });
-$("hist-json").addEventListener("click",function(){ var co=CO(); save(new Blob([JSON.stringify({payrollCentre:1,company:co},null,1)],{type:"application/json"}),clean(co.name)+" - Payroll backup "+today()+".json"); });
+$("hist-json").addEventListener("click",function(){ var co=CO(); save(new Blob([JSON.stringify({payrollCentre:1,company:noSinCo(co)},null,1)],{type:"application/json"}),clean(co.name)+" - Payroll backup "+today()+".json"); });
 
 /* ===================== REMITTANCES / PD7A ===================== */
 function yearsOf(co){ var ys={}; ys[yearOf(today())]=1; (co.runs||[]).forEach(function(r){ ys[yearOf(r.payDate)]=1; }); return Object.keys(ys).map(Number).sort(function(a,b){return b-a;}); }
@@ -2914,21 +2915,21 @@ function remitSheet(co,y){
   rows.push([{v:"Total",s:1},{f:"SUM(B5:B16)",s:3},"",{f:"SUM(D5:D16)",s:3},{f:"SUM(E5:E16)",s:3},{f:"SUM(F5:F16)",s:3},{f:"SUM(G5:G16)",s:3},{f:"SUM(H5:H16)",s:3},{f:"SUM(I5:I16)",s:3}]);
   return {name:"Remittances "+y,widths:[12,14,12,14,14,12,12,12,15,12],rows:rows,freeze:4};
 }
-function t4Sheet(co,y){
-  var d=t4Data(co,y), H=["Employee ID","Employee","SIN","Address","Box 10 Province","Box 14 Employment income","Box 16 CPP","Box 16A CPP2","Box 18 EI","Box 22 Income tax","Box 24 EI insurable earnings","Box 26 CPP pensionable earnings","Box 40 Taxable benefits","Box 44 Union dues","Employer CPP","Employer CPP2","Employer EI"];
+function t4Sheet(co,y,noSin){ // noSin: inside the company payroll Excel only "SIN on file" (owner FM, 2026-12-07, option A)
+  var d=t4Data(co,y), H=["Employee ID","Employee",noSin?"SIN on file":"SIN","Address","Box 10 Province","Box 14 Employment income","Box 16 CPP","Box 16A CPP2","Box 18 EI","Box 22 Income tax","Box 24 EI insurable earnings","Box 26 CPP pensionable earnings","Box 40 Taxable benefits","Box 44 Union dues","Employer CPP","Employer CPP2","Employer EI"];
   var rows=[[{v:"T4 data "+y+": "+co.name,s:4}],[co.bn?"Payroll account "+co.bn:""],[],{cells:H.map(function(h){return {v:h,s:5};}),ht:42}];
-  d.forEach(function(x){ rows.push([x.e.id,empName(x.e),x.e.sin||"",[x.e.addr1,x.e.addr2].filter(Boolean).join(", "),"ON",{v:x.b14,s:2},{v:x.b16,s:2},{v:x.b16a,s:2},{v:x.b18,s:2},{v:x.b22,s:2},{v:x.b24,s:2},{v:x.b26,s:2},{v:x.b40,s:2},{v:x.b44,s:2},{v:x.er.cpp,s:2},{v:x.er.cpp2,s:2},{v:x.er.ei,s:2}]); });
+  d.forEach(function(x){ rows.push([x.e.id,empName(x.e),noSin?(x.e.sin?"Yes":"No"):(x.e.sin||""),[x.e.addr1,x.e.addr2].filter(Boolean).join(", "),"ON",{v:x.b14,s:2},{v:x.b16,s:2},{v:x.b16a,s:2},{v:x.b18,s:2},{v:x.b22,s:2},{v:x.b24,s:2},{v:x.b26,s:2},{v:x.b40,s:2},{v:x.b44,s:2},{v:x.er.cpp,s:2},{v:x.er.cpp2,s:2},{v:x.er.ei,s:2}]); });
   var a=5,b=rows.length; rows.push([{v:"T4 Summary totals",s:1},"","","",""].concat(["F","G","H","I","J","K","L","M","N","O","P","Q"].map(function(L){return {f:"SUM("+L+a+":"+L+b+")",s:3};})));
   return {name:"T4 "+y,widths:[11,24,13,30,9,14,11,11,11,12,14,14,12,11,12,12,12],rows:rows,freeze:4};
 }
 function companyWorkbook(co){
   var y=yearOf(today());
   var C={name:"Company",widths:[30,50],rows:[[{v:"Payroll file: "+co.name,s:4}],["Exported",today()],[],["Legal name",co.name],["Address",co.addr1],["",co.addr2],["CRA payroll account (RP)",co.bn],["Contact",co.contact],["Contact email",co.contactEmail],["Phone",co.phone],["Pay frequency",FREQ[co.freq].label],["First period start",co.firstStart],["First pay date",co.firstPay],["Remitter type",co.remitter]]};
-  var EH=["ID","First name","Last name","Street address","City, prov, postal","Email","Position","SIN","Pay type","Rate","Usual hours/week","Hire date","Last day","Active","Vacation %","Vacation handling","TD1 federal","TD1 Ontario","Extra tax","RRSP/RPP","Union dues","Taxable benefit","CPP exempt","EI exempt"];
-  var E={name:"Employees",widths:EH.map(function(){return 14;}),rows:[{cells:EH.map(function(h){return {v:h,s:5};}),ht:30}].concat(co.employees.map(function(e){return [e.id,e.first,e.last,e.addr1,e.addr2,e.email,e.position,e.sin,e.ptype,{v:N(e.rate),s:2},{v:N(e.stdHrs),s:6},e.hire,e.endDate,e.active===false?"N":"Y",e.vacPct,e.vacMode,e.td1Fed,e.td1On,e.extraTax,e.rrsp,e.union,e.benefit,e.cppEx?"Y":"",e.eiEx?"Y":""];})),freeze:1};
+  var EH=["ID","First name","Last name","Street address","City, prov, postal","Email","Position","SIN on file","Pay type","Rate","Usual hours/week","Hire date","Last day","Active","Vacation %","Vacation handling","TD1 federal","TD1 Ontario","Extra tax","RRSP/RPP","Union dues","Taxable benefit","CPP exempt","EI exempt"];
+  var E={name:"Employees",widths:EH.map(function(){return 14;}),rows:[{cells:EH.map(function(h){return {v:h,s:5};}),ht:30}].concat(co.employees.map(function(e){return [e.id,e.first,e.last,e.addr1,e.addr2,e.email,e.position,e.sin?"Yes":"No",e.ptype,{v:N(e.rate),s:2},{v:N(e.stdHrs),s:6},e.hire,e.endDate,e.active===false?"N":"Y",e.vacPct,e.vacMode,e.td1Fed,e.td1On,e.extraTax,e.rrsp,e.union,e.benefit,e.cppEx?"Y":"",e.eiEx?"Y":""];})),freeze:1};
   var paid=(co.runs||[]).filter(function(r){return r.status==="paid";});
   var Hh={name:"Pay history",widths:HIST_COLS.map(function(c,i){return i===4?24:12;}),rows:[{cells:HIST_COLS.map(function(c){return {v:c[0],s:5};}),ht:30}].concat(histRows(co,paid)),freeze:1};
-  var sheets=[C,E,Hh], cs=correctionSheet(co); if(cs) sheets.push(cs); yearsOf(co).forEach(function(yy){ sheets.push(remitSheet(co,yy)); sheets.push(t4Sheet(co,yy)); });
+  var sheets=[C,E,Hh], cs=correctionSheet(co); if(cs) sheets.push(cs); yearsOf(co).forEach(function(yy){ sheets.push(remitSheet(co,yy)); sheets.push(t4Sheet(co,yy,true)); });
   return XL.book(sheets);
 }
 
@@ -2951,7 +2952,7 @@ async function archiveAll(btn){
   for(var i=0;i<cos.length;i++){ var co=cos[i], dir=clean(co.name).replace(/\.+$/,"")||co.id; if(used[dir]) dir+=" ("+co.id+")"; used[dir]=1;
     btn.textContent="Working… "+(i+1)+"/"+cos.length;
     files.push({name:dir+"/"+dir+" - Payroll file.xlsx",data:await b2u(companyWorkbook(co))});
-    files.push({name:dir+"/"+dir+" - Backup.json",data:JSON.stringify({payrollCentre:1,company:co},null,1)});
+    files.push({name:dir+"/"+dir+" - Backup.json",data:JSON.stringify({payrollCentre:1,company:noSinCo(co)},null,1)});
     var runs=(co.runs||[]).filter(function(r){return r.status==="paid"&&r.results;});
     for(var j=0;j<runs.length;j++){ var r=runs[j], y=yearOf(r.payDate), st=await runStubs(co,r);
       st.forEach(function(s){ files.push({name:dir+"/"+y+"/Pay stubs/"+r.payDate+"/"+s.name,data:s.bytes}); });
@@ -2966,16 +2967,22 @@ async function archiveAll(btn){
 $("dash-archive").addEventListener("click",busy($("dash-archive"),async function(){ await persistNow(); await archiveAll($("dash-archive")); }));
 
 /* ===================== SETTINGS & BACKUP ===================== */
+/* SINs are left out of backup files and the company payroll Excel (owner FM, 2026-12-07, option A): only the T4 and
+   ROE files show them. Restoring a backup keeps the SINs already on file, so they are never wiped by a restore. */
+function noSinCo(co){ var c=JSON.parse(JSON.stringify(co)); (c.employees||[]).forEach(function(e){ delete e.sin; }); return c; }
+function noSinStore(st){ var c=JSON.parse(JSON.stringify(st)); (c.companies||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ delete e.sin; }); }); return c; }
+function keepSins(oldCos,newCos){ var m={}; (oldCos||[]).forEach(function(c){ (c.employees||[]).forEach(function(e){ if(e.sin) m[c.id+"|"+e.id]=e.sin; }); });
+  (newCos||[]).forEach(function(c){ (c.employees||[]).forEach(function(e){ if(!e.sin&&m[c.id+"|"+e.id]) e.sin=m[c.id+"|"+e.id]; }); }); }
 var SET_F=["firm","firmEmail","pw","deadlineDays","remindDays","remSubj","remBody","coSubj","coBody","empSubj","empBody"];
 function renderSettings(){ SET_F.forEach(function(k){ $("st-"+k).value=store.settings[k]!=null?store.settings[k]:DEF_SET[k]; }); }
 SET_F.forEach(function(k){ $("st-"+k).addEventListener("input",function(){ store.settings[k]=this.value; persist(); }); });
 $("st-reset").addEventListener("click",function(){ if(!confirm("Reset the email wording to the defaults?")) return; ["remSubj","remBody","coSubj","coBody","empSubj","empBody"].forEach(function(k){ delete store.settings[k]; }); persist(); renderSettings(); });
-$("bk-save").addEventListener("click",async function(){ await persistNow(); save(new Blob([JSON.stringify(store)],{type:"application/json"}),"Payroll Centre backup "+today()+".json"); });
+$("bk-save").addEventListener("click",async function(){ await persistNow(); save(new Blob([JSON.stringify(noSinStore(store))],{type:"application/json"}),"Payroll Centre backup "+today()+".json"); });
 $("bk-load").addEventListener("click",function(){ $("bk-file").click(); });
 $("bk-file").addEventListener("change",async function(){ var f=this.files[0]; this.value=""; if(!f) return;
   try{ var d=JSON.parse(await f.text());
-    if(d.payrollCentre&&d.company){ var ex=store.companies.findIndex(function(c){return c.id===d.company.id;}); if(ex>=0){ if(!confirm("Replace "+store.companies[ex].name+" with the copy in this file?")) return; store.companies[ex]=d.company; } else store.companies.push(d.company); }
-    else if(Array.isArray(d.companies)){ if(!confirm("Replace everything in the Payroll Centre with this backup ("+d.companies.length+" companies)?")) return; store=d; store.settings=store.settings||{}; }
+    if(d.payrollCentre&&d.company){ var ex=store.companies.findIndex(function(c){return c.id===d.company.id;}); if(ex>=0){ if(!confirm("Replace "+store.companies[ex].name+" with the copy in this file?")) return; keepSins([store.companies[ex]],[d.company]); store.companies[ex]=d.company; } else store.companies.push(d.company); }
+    else if(Array.isArray(d.companies)){ if(!confirm("Replace everything in the Payroll Centre with this backup ("+d.companies.length+" companies)?")) return; keepSins(store.companies,d.companies); store=d; store.settings=store.settings||{}; }
     else throw new Error("not a Payroll Centre backup");
     await persistNow(); view.page="dash"; render(); msg("Backup restored.","ok");
   }catch(e){ alert("That file is not a Payroll Centre backup."); } });
@@ -3036,7 +3043,7 @@ setTimeout(function(){ if(normEmpNames(store)){ persist(); render(); } },1500);
 /* ===================== EMPLOYEE STATEMENT =====================
    owner FM, 2026-12-07: "i want statement by employees" — every pay in chosen dates (default this year), one line per
    pay with hours, gross, CPP, EI, tax, other deductions and net, with totals; PDF or Excel; one employee or all. */
-function stmPaint(co){ var f=$("stm-from"), t=$("stm-to"), sel=$("stm-emp"); if(!f.value) f.value=yearOf(today())+"-01-01"; if(!t.value) t.value=yearOf(today())+"-12-31";
+function stmPaint(co){ var f=$("stm-from"), t=$("stm-to"), sel=$("stm-emp"); var o=$("stm-out"); if(o.dataset.co!==co.id){ o.innerHTML=""; o.dataset.co=co.id; } if(!f.value) f.value=yearOf(today())+"-01-01"; if(!t.value) t.value=yearOf(today())+"-12-31";
   var cur=sel.value||empSel||"";
   sel.innerHTML='<option value="*">All employees (one file)</option>'+co.employees.map(function(e){ return '<option value="'+esc(e.id)+'">'+esc(empName(e))+" ("+esc(e.id)+")</option>"; }).join("");
   sel.value=co.employees.some(function(e){ return e.id===cur; })?cur:(cur==="*"?"*":(co.employees[0]?co.employees[0].id:"*")); }
@@ -3097,6 +3104,18 @@ function stmBook(p){ var sheets=[], used={};
   return XL.book(sheets); }
 $("stm-pdf").addEventListener("click",busy($("stm-pdf"),async function(){ var p=stmPick(); if(!p) return; save(new Blob([await stmPdf(p)],{type:"application/pdf"}),stmFile(p,"pdf")); }));
 $("stm-xlsx").addEventListener("click",function(){ var p=stmPick(); if(!p) return; save(stmBook(p),stmFile(p,"xlsx")); });
+/* Run: show the statement on screen before exporting (owner FM, 2026-12-07: "put run button, so it will show all data before export it") */
+function stmShow(p){
+  var cell=function(k,v){ return k==="hrs"?hrs(v):money(v); };
+  $("stm-out").innerHTML=p.list.map(function(it){ var cols=stmCols(it.lines), t=stmTot(it.lines);
+    return '<div style="margin-top:14px"><b>'+esc(empName(it.e))+'</b> <span class="sub">'+esc(it.e.id)+" · "+it.lines.length+" pay"+(it.lines.length>1?"s":"")+'</span></div>'+
+      '<div class="tbl"><table class="mini"><thead><tr><th>Pay date</th><th>Period</th>'+cols.map(function(c){ return '<th class="num">'+esc(c[1])+"</th>"; }).join("")+"</tr></thead><tbody>"+
+      it.lines.map(function(l){ return "<tr><td style=\"white-space:nowrap\">"+shortDate(l.pay)+", "+yearOf(l.pay)+(l.rev?' <span class="sub">corrected</span>':"")+"</td><td style=\"white-space:nowrap\">"+periodText(l.start,l.end,"–")+"</td>"+cols.map(function(c){ return '<td class="num">'+cell(c[0],l[c[0]])+"</td>"; }).join("")+"</tr>"; }).join("")+
+      '<tr style="font-weight:700"><td colspan="2">Total</td>'+cols.map(function(c){ return '<td class="num">'+cell(c[0],t[c[0]])+"</td>"; }).join("")+"</tr></tbody></table></div>"; }).join("")+
+    '<p class="sub" style="margin-top:8px">'+(p.all?p.list.length+" employee(s) with pays · ":"")+"Pay dates "+longDate(p.from)+" to "+longDate(p.to)+". Use PDF or Excel to save it.</p>";
+}
+$("stm-run").addEventListener("click",function(){ $("stm-out").innerHTML=""; var p=stmPick(); if(p) stmShow(p); });
+["stm-from","stm-to","stm-emp"].forEach(function(id){ $(id).addEventListener("change",function(){ $("stm-out").innerHTML=""; }); });
 
 /* ===================== CLIENT PORTAL (private link per company; auto-import) ===================== */
 DEF_SET.portalUrl=""; DEF_SET.sbUrl=""; DEF_SET.sbKey=""; DEF_SET.adminEmail=""; DEF_SET.portalLogin="link";
@@ -4129,7 +4148,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="bbb7381c2d89";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="593c07615f0a";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
