@@ -331,7 +331,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<input id="cs-crmq" type="search" autocomplete="off" placeholder="Search the CRM companies: type part of the name" aria-label="Search the CRM companies"><select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
           <label style="grid-column:1/-1">Legal name<input id="cs-name"></label><label>Street address<input id="cs-addr1"></label><label>City, prov, postal<input id="cs-addr2"></label>
           <label>CRA payroll account (RP)<input id="cs-bn" placeholder="123456789 RP0001"></label><label>Phone<input id="cs-phone"></label>
-          <label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
+          <label>Paystub layout<select id="cs-stubStyle"><option value="">Standard (pay stub detail)</option><option value="cheque">Cheque style (amount in words, stub below)</option></select></label><label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
         </div></fieldset>
         <fieldset class="fset"><legend>Client contact</legend><div class="grid2">
           <label>Contact name<input id="cs-contact"></label><label>Contact email<input id="cs-contactEmail" type="email"></label>
@@ -1818,6 +1818,59 @@ function drawStub(doc,er,ee,s,c){
   t(R,764,"Statement of earnings and deductions. Please keep for your records.","right");
 }
 
+/* Second paystub layout: cheque style (owner FM, 2026-12-07: "add the attached payslip as a second template option ...
+   each company can choose"). Top: employer, date (DDMMYYYY), net pay in words and figures, employee address.
+   Below: one boxed stub, earnings and vacation on the left, deductions, Withheld and Net Pay on the right. */
+var NUM_W=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"], NUM_T=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+function words999(n){ var h=Math.floor(n/100), r=n%100, out=[]; if(h) out.push(NUM_W[h]+" Hundred"); if(r){ if(r<20) out.push(NUM_W[r]); else out.push(NUM_T[Math.floor(r/10)]+(r%10?" "+NUM_W[r%10]:"")); } return out.join(" "); }
+function amountWords(v){ v=Math.max(0,Math.round((Number(v)||0)*100)); var d=Math.floor(v/100), c=v%100, parts=[], units=[[1e9," Billion"],[1e6," Million"],[1e3," Thousand"],[1,""]];
+  if(!d) parts.push("Zero"); units.forEach(function(u){ var q=Math.floor(d/u[0])%1000; if(d>=u[0]&&q) parts.push(words999(q)+u[1]); });
+  return parts.join(" ")+" and "+(c<10?"0":"")+c+"/100"; }
+function drawChequeStub(doc,er,ee,s,c){
+  var ink=[0,0,0], L=36, R=577, M=347, top=270, bot=757, step=9.6;
+  function f(st,sz){ doc.setFont("helvetica",st); doc.setFontSize(sz); doc.setTextColor.apply(doc,ink); }
+  function t(x,y,str,al){ doc.text(String(str==null?"":str),x,y,al?{align:al}:undefined); }
+  function ln(x1,x2,y){ doc.setDrawColor(0,0,0); doc.setLineWidth(.6); doc.line(x1,y,x2,y); }
+  var nz=function(v){ return Math.abs(Number(v)||0)>=0.005; }, m=function(v){ return nz(v)?money(v):""; };
+  var pd8=String(s.payDate||""), digits=pd8.length>=10?(pd8.slice(8,10)+pd8.slice(5,7)+pd8.slice(0,4)).split("").join(" "):pd8;
+  // top: employer, date, amount, employee
+  f("bold",14.5); t(70,40,fit(doc,er.name||"Employer",330));
+  f("bold",7); [er.addr1,er.addr2].filter(Boolean).forEach(function(l,i){ t(70,50+i*8,fit(doc,l,330)); });
+  if(s.revised){ f("bold",11); t(R-7,52,"REVISED","right"); }
+  f("normal",8); t(393,79,"DATE"); f("normal",10); t(R-7,80,digits,"right");
+  f("normal",10); t(70,115,fit(doc,"**"+amountWords(c.net),380)); t(R-7,115,"$**"+money(c.net),"right");
+  [ee.name,ee.addr1,ee.addr2].filter(Boolean).forEach(function(l,i){ t(70,151+i*12,fit(doc,l,330)); });
+  // stub
+  f("bold",7); t(L+2,262,fit(doc,er.name||"",400));
+  doc.setDrawColor(0,0,0); doc.setLineWidth(.8); doc.rect(L,top,R-L,bot-top);
+  f("normal",7.5); t(L+2,283,fit(doc,ee.name||"",240)); t(288,283,s.payDate||"");
+  t(L+6,300,"Pay Period:"); t(106,300,s.start||""); t(154,300,"to"); t(173,300,s.end||"");
+  doc.setLineWidth(.8); doc.line(L,305,R,305); doc.line(M,305,M,bot);
+  var lc={pc:178,h:222,p:281,y:344}, rc={p:506,y:R-2};
+  f("bold",7.5); t(lc.pc,313,"Pieces","right"); t(lc.h,313,"Hours","right"); t(lc.p,313,"Period","right"); t(lc.y,313,"YTD","right"); t(rc.p,313,"Period","right"); t(rc.y,313,"YTD","right");
+  // left: earnings
+  f("normal",7.5); var y=323, earn=c.pay.filter(function(r){ return !r.nt&&(nz(r.ytd)||r.always); }), nt=c.pay.filter(function(r){ return r.nt&&(nz(r.ytd)||nz(r.amt)||r.always); });
+  earn.forEach(function(r){ t(L+2,y,fit(doc,r.desc,135)); if(r.hours!=null&&!r.carried&&nz(r.hours)) t(lc.h,y,hrs(r.hours),"right"); t(lc.p,y,r.carried?"":m(r.amt),"right"); t(lc.y,y,money(r.ytd),"right"); y+=step; });
+  ln(lc.p-50,lc.p,y-step+2.5); ln(lc.y-55,lc.y,y-step+2.5); y+=step*.6;
+  t(L+2,y,"Gross Pay"); t(lc.p,y,money(c.grossPay),"right"); t(lc.y,y,money(c.grossPayYtd),"right"); ln(lc.p-50,lc.p,y+2.5); ln(lc.y-55,lc.y,y+2.5); y+=step*1.4;
+  nt.forEach(function(r){ t(L+2,y,fit(doc,r.desc,200)); t(lc.p,y,r.carried?"":m(r.amt),"right"); if(!r.ytdBlank) t(lc.y,y,money(r.ytd),"right"); y+=step; });
+  t(L+2,y,"Gross Paid"); t(lc.p,y,money(c.gross),"right"); t(lc.y,y,money(c.grossYtd),"right"); y+=step*1.4;
+  var v=c.vac||{};
+  if(nz(v.earnedYtd)||nz(v.paidYtd)||nz(v.owed)){
+    t(L+2,y,"Vacation Earned"); t(lc.p,y,m(v.earned),"right"); t(lc.y,y,money(v.earnedYtd),"right"); y+=step;
+    t(L+2,y,"Vacation Paid"); t(lc.p,y,m(v.paid),"right"); t(lc.y,y,money(v.paidYtd),"right"); y+=step;
+    t(L+2,y,"Vacation Owed"); t(lc.y,y,money(v.owed),"right"); y+=step; }
+  if(s.memo){ y+=step; f("italic",7); doc.splitTextToSize(s.memo,M-L-8).slice(0,4).forEach(function(l){ t(L+2,y,l); y+=step; }); f("normal",7.5); }
+  // right: deductions
+  var ry=323, X=M+3, rows=[["CPP",c.tax.cpp]]; if(nz(c.tax.cpp2.ytd)) rows.push(["CPP2",c.tax.cpp2]); rows.push(["EI",c.tax.ei]);
+  (c.ded||[]).filter(function(d){ return nz(d.ytd); }).forEach(function(d){ rows.push([d.desc,{cur:d.amt,ytd:d.ytd}]); });
+  rows.push(["Tax",c.tax.it]);
+  rows.forEach(function(p){ t(X,ry,fit(doc,p[0],110)); t(rc.p,ry,m(p[1].cur),"right"); t(rc.y,ry,money(p[1].ytd),"right"); ry+=step; });
+  ln(rc.p-70,rc.p,ry-step+2.5); ln(rc.y-70,rc.y,ry-step+2.5); ry+=step*.6;
+  t(X,ry,"Withheld"); t(rc.p,ry,money(r2(c.taxCur+c.dedCur)),"right"); t(rc.y,ry,money(r2(c.taxYtd+c.dedYtd)),"right"); ry+=step*1.4+step*.6;
+  t(X,ry,"Net Pay"); t(rc.p,ry,money(c.net),"right"); t(rc.y,ry,money(c.netYtd),"right"); ln(rc.p-70,rc.p,ry+2.5); ln(rc.y-70,rc.y,ry+2.5);
+}
+
 /* ===================== Payroll Centre UI ===================== */
 var jsPDFReady=(function(){ var bin=atob(document.getElementById("jspdf-b64").textContent.trim()), b=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i);
   return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=URL.createObjectURL(new Blob([b],{type:"text/javascript"})); s.onload=function(){res(window.jspdf.jsPDF);}; s.onerror=rej; document.head.appendChild(s); }); })();
@@ -1926,7 +1979,7 @@ $("nav-dash").addEventListener("click",function(){ view.page="dash"; render(); }
 $("nav-set").addEventListener("click",function(){ view.page="set"; render(); });
 
 /* ---------- SETUP ---------- */
-var CO_FIELDS=["name","addr1","addr2","bn","phone","contact","contactEmail","cc","freq","firstStart","firstPay","remitter","sickPaid","deadlineDays","emailMode","accent"];
+var CO_FIELDS=["name","addr1","addr2","bn","phone","contact","contactEmail","cc","freq","firstStart","firstPay","remitter","sickPaid","deadlineDays","emailMode","accent","stubStyle"];
 function renderSetup(){
   var co=CO(); $("cs-arch").textContent=co.archived?"Restore this company":"Archive this company";
   CO_FIELDS.forEach(function(k){ var el=$("cs-"+k); if(el) el.value=co[k]==null?"":co[k]; });
@@ -2246,12 +2299,12 @@ function stubParts(co,emp,per,r){
   var taxCur=r2(r.cpp+r.cpp2+r.ei+r.tax), taxYtd=r2(tax.it.ytd+tax.cpp.ytd+tax.cpp2.ytd+tax.ei.ytd);
   /* loan and reimbursement lines go under PAY and into Total Pay (not into tax, CPP, EI or the T4).
      A loan shows as "Loan / Advance" (+), a repayment as "Loan / Advance - paid" (-); the YTD column is the balance owing. */
-  if(r.reimb||N(y.reimb)) pay.push({desc:"Reimbursement",hours:null,rate:null,pct:null,amt:r.reimb||0,ytd:yt("reimb"),carried:!r.reimb});
+  if(r.reimb||N(y.reimb)) pay.push({desc:"Reimbursement",hours:null,rate:null,pct:null,amt:r.reimb||0,ytd:yt("reimb"),carried:!r.reimb,nt:true});
   var lYtd=r2(yt("loan")-yt("loanRep")), lb=loanBalance(co,emp,per.payDate,r), balTxt=Math.abs(lb-lYtd)>0.005?" (balance owing $"+money(lb)+")":"";
-  if(r.loan&&r.loanRep){ pay.push({desc:"Loan / Advance",hours:null,rate:null,pct:null,amt:r.loan,ytd:0,ytdBlank:true}); pay.push({desc:"Loan / Advance - paid"+balTxt,hours:null,rate:null,pct:null,amt:-r.loanRep,ytd:lYtd,always:true}); }
-  else if(r.loan) pay.push({desc:"Loan / Advance"+balTxt,hours:null,rate:null,pct:null,amt:r.loan,ytd:lYtd,always:true});
-  else if(r.loanRep) pay.push({desc:"Loan / Advance - paid"+balTxt,hours:null,rate:null,pct:null,amt:-r.loanRep,ytd:lYtd,always:true});
-  else if(Math.abs(lYtd)>0.005||lb>0.005) pay.push({desc:"Loan / Advance"+balTxt,hours:null,rate:null,pct:null,amt:0,ytd:lYtd,carried:true});
+  if(r.loan&&r.loanRep){ pay.push({desc:"Loan / Advance",hours:null,rate:null,pct:null,amt:r.loan,ytd:0,ytdBlank:true,nt:true}); pay.push({desc:"Loan / Advance - paid"+balTxt,hours:null,rate:null,pct:null,amt:-r.loanRep,ytd:lYtd,always:true,nt:true}); }
+  else if(r.loan) pay.push({desc:"Loan / Advance"+balTxt,hours:null,rate:null,pct:null,amt:r.loan,ytd:lYtd,always:true,nt:true});
+  else if(r.loanRep) pay.push({desc:"Loan / Advance - paid"+balTxt,hours:null,rate:null,pct:null,amt:-r.loanRep,ytd:lYtd,always:true,nt:true});
+  else if(Math.abs(lYtd)>0.005||lb>0.005) pay.push({desc:"Loan / Advance"+balTxt,hours:null,rate:null,pct:null,amt:0,ytd:lYtd,carried:true,nt:true});
   var totCur=r2(r.gross+(r.reimb||0)+(r.loan||0)-(r.loanRep||0)), totYtd=r2(yt("gross")+yt("reimb")+lYtd);
   var dedCur=r2(r.rrsp+r.union+r.othded), dedYtd=r2(ded.reduce(function(t,d){return t+d.ytd;},0));
   var memo=[];
@@ -2259,12 +2312,15 @@ function stubParts(co,emp,per,r){
   var benefits=[]; if(r.vacMode==="Accrue"){ var bal=r.vacBal!=null?r.vacBal:r2(vacBalance(co,emp,per.payDate)+r.vacacc-r.vacout); benefits.push({name:"Vacation",acc:r.vacacc||0,used:r.vacout||0,avail:bal}); }
   var revised=!!(per.rev&&per.rev.ids.indexOf(emp.id)>=0);
   return {s:{start:per.start,end:per.end,payDate:per.payDate,memo:memo.join("  "),revised:revised},
-    c:{benefits:benefits,pay:pay,ded:ded,tax:tax,gross:totCur,grossYtd:totYtd,taxCur:taxCur,taxYtd:taxYtd,dedCur:dedCur,dedYtd:dedYtd,net:r.net,netYtd:yt("net"),hours:r2(r.reghrs+r.othrs),qc:false}};
+    c:{benefits:benefits,pay:pay,ded:ded,tax:tax,gross:totCur,grossYtd:totYtd,taxCur:taxCur,taxYtd:taxYtd,dedCur:dedCur,dedYtd:dedYtd,net:r.net,netYtd:yt("net"),hours:r2(r.reghrs+r.othrs),qc:false,
+      grossPay:r.gross,grossPayYtd:yt("gross"),
+      vac:{earned:r2(N(r.vacacc)+N(r.vacpay)),earnedYtd:r2(yt("vacacc")+yt("vacpay")),paid:r2(N(r.vacpay)+N(r.vacout)),paidYtd:r2(yt("vacpay")+yt("vacout")),owed:r.vacMode==="Accrue"?(r.vacBal!=null?r.vacBal:r2(vacBalance(co,emp,per.payDate)+r.vacacc-r.vacout)):0}}};
 }
 function ytdAt(co,emp,per){ return ytdFor(co,emp,{year:yearOf(per.payDate),payDate:per.payDate}); }
 async function stubPdf(co,emp,per,r){
   var jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), parts=stubParts(co,emp,per,r);
-  drawStub(doc,{name:co.name,addr1:co.addr1,addr2:co.addr2,phone:co.phone,email:"",bn:co.bn,accent:co.accent||"#2f5496",logo:co.logo||null},
+  /* each company chooses its paystub layout on the Setup tab (owner FM, 2026-12-07) */
+  (co.stubStyle==="cheque"?drawChequeStub:drawStub)(doc,{name:co.name,addr1:co.addr1,addr2:co.addr2,phone:co.phone,email:"",bn:co.bn,accent:co.accent||"#2f5496",logo:co.logo||null},
     {name:empName(emp),addr1:emp.addr1,addr2:emp.addr2,freq:co.freq,position:emp.position,eid:emp.id},parts.s,parts.c);
   return new Uint8Array(doc.output("arraybuffer"));
 }
@@ -3530,7 +3586,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="a7e7f616c38f";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="522bc6ce102d";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
