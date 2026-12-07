@@ -324,7 +324,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     <div class="panel co-pane" id="co-setup" hidden>
       <div class="lvcols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
         <fieldset class="fset"><legend>Company</legend><div class="grid2">
-          <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
+          <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<input id="cs-crmq" type="search" autocomplete="off" placeholder="Search the CRM companies: type part of the name" aria-label="Search the CRM companies"><select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
           <label style="grid-column:1/-1">Legal name<input id="cs-name"></label><label>Street address<input id="cs-addr1"></label><label>City, prov, postal<input id="cs-addr2"></label>
           <label>CRA payroll account (RP)<input id="cs-bn" placeholder="123456789 RP0001"></label><label>Phone<input id="cs-phone"></label>
           <label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
@@ -3300,9 +3300,14 @@ function crmSetupPaint(){ var co=CO(), sel=$("cs-crm"), note=$("cs-crmnote"), nm
   var linked=co.crmId!=null, c=crmFor(co), opts=['<option value="">Not linked to the CRM</option>'];
   if(linked&&!c) opts.push('<option value="'+esc(co.crmId)+'">'+esc(co.name||"")+' (CRM #'+esc(co.crmId)+', not in the CRM list)</option>');
   var lk=crmLinkedMap();
-  (CRM.list||[]).forEach(function(x){ var o=lk[String(x.id)], other=o&&o!==co?o:null; opts.push('<option value="'+esc(x.id)+'"'+(other?" disabled":"")+'>'+esc(x.name)+(other?" (linked to another payroll company)":"")+'</option>'); });
+  /* Search box over the list (owner FM, 2026-12-07: "make it searchable"): every typed word must be in the name
+     (or the CRM #); while searching, the matches show as an open list to click. */
+  var q=($("cs-crmq").value||"").toLowerCase().split(/\s+/).filter(Boolean), hits=0;
+  var match=function(x){ var t=(String(x.name||"")+" #"+x.id).toLowerCase(); return q.every(function(w){ return t.indexOf(w)>=0; }); };
+  (CRM.list||[]).forEach(function(x){ if(q.length&&!match(x)&&String(x.id)!==String(co.crmId)) return; if(q.length) hits++; var o=lk[String(x.id)], other=o&&o!==co?o:null; opts.push('<option value="'+esc(x.id)+'"'+(other?" disabled":"")+'>'+esc(x.name)+(other?" (linked to another payroll company)":"")+'</option>'); });
   if(!CRM.list&&!linked) opts.push('<option value="" disabled>'+(CRM.err?"The CRM list could not be loaded":"Loading the CRM list…")+'</option>');
-  sel.innerHTML=opts.join(""); sel.value=linked?String(co.crmId):"";
+  if(q.length&&CRM.list&&!hits) opts.push('<option value="" disabled>No CRM company matches "'+esc($("cs-crmq").value.trim())+'"</option>');
+  sel.innerHTML=opts.join(""); sel.value=linked?String(co.crmId):""; sel.size=q.length?Math.min(10,Math.max(3,opts.length)):1;
   nm.readOnly=linked; nm.title=linked?"The name comes from the CRM. Change it in the CRM.":"";
   var sug=crmSuggest(co);
   note.innerHTML=linked?(c?'<span class="pill ok">Linked</span> The name comes from the CRM (CRM #'+esc(co.crmId)+'). To change it, change it in the CRM.'
@@ -3314,9 +3319,12 @@ $("cs-crm").addEventListener("change",function(){ var co=CO(), v=this.value; if(
   if(!v){ if(co.crmId!=null&&confirm("Unlink "+(co.name||"this company")+" from the CRM?\n\nIts name stays as it is, but it will no longer follow the CRM.")) crmUnlink(co); render(); return; }
   var c=CRM.byId[v]; if(!c){ render(); return; }
   var ask=co.name&&co.name!==c.name?"Link to \""+c.name+"\" in the CRM?\n\nThe payroll name \""+co.name+"\" will be replaced by the CRM name on pay stubs, PD7As, emails and the client portal.":"Link to \""+c.name+"\" in the CRM?";
-  if(confirm(ask)&&crmLink(co,c)) msg("Linked to the CRM: the name is now "+c.name+".","ok"); render(); });
+  if(confirm(ask)&&crmLink(co,c)){ $("cs-crmq").value=""; msg("Linked to the CRM: the name is now "+c.name+".","ok"); } render(); });
+$("cs-crmq").addEventListener("input",crmSetupPaint);
+$("cs-crmq").addEventListener("keydown",function(ev){ if(ev.key==="ArrowDown"&&$("cs-crm").size>1){ ev.preventDefault(); $("cs-crm").focus(); } });
+var _csCrmFor=null;
 var _renderSetupCrm=renderSetup;
-renderSetup=function(){ _renderSetupCrm(); crmSetupPaint(); if(!CRM.list&&!CRM.err) crmFetch(true); };
+renderSetup=function(){ _renderSetupCrm(); var co=CO(); if(co!==_csCrmFor){ _csCrmFor=co; $("cs-crmq").value=""; } crmSetupPaint(); if(!CRM.list&&!CRM.err) crmFetch(true); };
 
 /* ---- Settings: connection + check table ---- */
 function crmRows(linked){ linked=linked||crmLinkedMap(); var cos=store.companies.filter(function(c){ return !c.archived&&(c.name||"").trim()||c.crmId!=null; });
@@ -3436,7 +3444,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="2f5b3c34a0df";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="cff68b8c2f73";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
