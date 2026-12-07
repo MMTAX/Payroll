@@ -210,7 +210,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <button type="button" id="bk-save"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download backup</button>
       <button type="button" id="bk-load"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Restore</button></div>
   </nav>
-  <div class="me"><span class="pill ok" id="cloud-badge" hidden></span><span class="sub">Ontario payroll · 2026 CRA rates</span></div>
+  <div class="me"><span class="pill ok" id="cloud-badge" hidden></span><span class="sub">Ontario payroll · CRA rates 2026 and 2027</span></div>
   <input type="file" id="bk-file" accept=".json,application/json" hidden>
   <input type="file" id="imp-file" accept=".xlsx,.xlsm" hidden>
 </aside>
@@ -1641,6 +1641,11 @@ var RATES={
     fedLow:0.14,cea:1501,bpaMax:16452,bpaMin:14829,bpaLo:181440,bpaHi:258482,fed:[[0,0.14,0],[58523,0.205,3804],[117045,0.26,10241],[181440,0.29,15685],[258482,0.33,26024]],
     onLow:0.0505,onBpa:12989,onSur1:5818,onSur2:7446,onS2:300,onDep:554,on:[[0,0.0505,0],[53891,0.0915,2210],[107785,0.1116,4376],[150000,0.1216,5876],[220000,0.1316,8076]]}
 };
+/* 2027: CRA T4127 124th edition, effective January 1, 2027, tables 8.1 to 8.7 and the BPAF / Ontario formulas
+   (sent by owner FM, 2026-12-07). Base CPP rate cut from 4.95% to 4.75%, so CPP is 5.75% (first additional 1% unchanged). */
+RATES[2027]={cppRate:0.0575,cppBase:0.0475,cppAdd1:0.01,cppMax:4209.00,cppBaseMax:3477.00,cppExempt:3500,ympe:76700,yampe:87400,cpp2Rate:0.04,cpp2Max:428,eiRate:0.0164,eiMax:1161.12,mie:70800,eiEr:1.4,
+    fedLow:0.14,cea:1540,bpaMax:16879,bpaMin:15214,bpaLo:186157,bpaHi:265203,fed:[[0,0.14,0],[60044,0.205,3903],[120088,0.26,10508],[186157,0.29,16092],[265203,0.33,26701]],
+    onLow:0.0505,onBpa:13261,onSur1:5940,onSur2:7603,onS2:306,onDep:566,on:[[0,0.0505,0],[55023,0.0915,2256],[110049,0.1116,4468],[150000,0.1216,5968],[220000,0.1316,8168]]};
 RATES[2025]=Object.assign({},RATES[2026],{cppMax:4034.10,cppBaseMax:3356.10,ympe:71300,yampe:81200,cpp2Max:396,eiRate:0.0164,eiMax:1077.48,mie:65700});
 var OHP=[[0,0,0,0],[20000,0,0.06,300],[36000,300,0.06,450],[48000,450,0.25,600],[72000,600,0.25,750],[200000,750,0.25,900]];
 var BONUS_FLAT=0.15, BONUS_LIMIT=5000, OT_MULT=1.5;
@@ -4148,7 +4153,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="593c07615f0a";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="e7cdde0d578f";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
