@@ -191,6 +191,10 @@ td input{width:100%;padding:4px 7px;font-size:13px;border-radius:7px}
 td.num input{text-align:right}
 .empty{color:var(--muted);padding:26px;text-align:center}
 td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:var(--accent);text-decoration:underline}
+.lockdlg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
+.lockdlg[hidden]{display:none}
+.lockbox{width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.lockerr{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
 </style>
 </head>
 <body>
@@ -233,7 +237,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
 
   <!-- COMPANY -->
   <section id="v-co" hidden>
-    <div class="cohead"><button type="button" class="linkbtn" id="co-back">‹ All companies</button><h2 id="co-title"></h2><span class="sub" id="co-sub"></span></div>
+    <div class="cohead"><button type="button" class="linkbtn" id="co-back">‹ All companies</button><h2 id="co-title"></h2><span class="sub" id="co-sub"></span><span class="pill warn" id="co-lockpill" hidden title="This company is locked with a password. It locks again when you leave it.">Locked: closes when you leave</span></div>
     <div class="tabs" id="co-tabs" role="tablist" style="margin-top:12px">
       <button class="tab" data-tab="run" type="button">Pay run</button><button class="tab" data-tab="emp" type="button">Employees</button><button class="tab" data-tab="hist" type="button">History</button><button class="tab" data-tab="remit" type="button">Remittances (PD7A)</button><button class="tab" data-tab="ye" type="button">Year-end (T4 / ROE)</button><button class="tab" data-tab="setup" type="button">Setup</button>
     </div>
@@ -351,6 +355,10 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       </div>
       <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Upcoming pay calendar</h3>
       <div id="cs-cal"></div>
+      <fieldset class="fset" id="cs-lockset" style="margin-top:20px"><legend>Lock with a password</legend>
+        <p class="sub" id="cs-lock-note" style="margin:0 0 10px"></p>
+        <div class="grid2" id="cs-lock-new" style="max-width:520px"><label>Password (at least 6 characters)<input id="cs-lockpw" type="password" autocomplete="new-password"></label><label>Type it again<input id="cs-lockpw2" type="password" autocomplete="new-password"></label></div>
+        <div class="actions" style="margin-top:10px"><button type="button" class="sm" id="cs-lock">Lock with password</button><button type="button" class="ghost sm" id="cs-unlock">Remove the lock</button></div></fieldset>
       <fieldset class="fset" style="margin-top:20px"><legend>Archive or delete</legend>
         <p class="sub" id="cs-arch-note" style="margin:0 0 10px">Archive a company that's no longer active or has no employees: it disappears from the dashboard, reminders and PD7A emails stop, and the client can no longer sign in to the portal. All its payroll records stay here for year-end, T4s and CRA (keep payroll records for 6 years). You can restore it any time.</p>
         <div class="actions"><button type="button" class="ghost sm" id="cs-arch">Archive this company</button><button type="button" class="linkbtn" id="cs-del" style="color:var(--bad)">Delete permanently</button></div></fieldset>
@@ -1036,6 +1044,7 @@ declare r jsonb; k text := public.pc_key(); s text;
 begin
   if not public.is_admin() then raise exception 'Not allowed'; end if;
   for r in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    if to_regprocedure('public.pc_can_open(text)') is not null and not public.pc_can_open(r ->> 'company_id') then continue; end if;
     s := regexp_replace(coalesce(r ->> 'sin', ''), '\D', '', 'g');
     if s = '' then
       delete from public.pc_sins where company_id = r ->> 'company_id' and emp_id = r ->> 'emp_id';
@@ -1067,6 +1076,208 @@ grant execute on function public.pc_delete_company(text) to authenticated;
 grant execute on function public.pc_save_settings(jsonb, int) to authenticated;
 grant execute on function public.pc_set_sins(jsonb) to authenticated;
 grant execute on function public.pc_get_sins(text) to authenticated;
+
+-- =====================================================================
+-- Company locks (owner FM, 2026-12-07: "add lock for each company, the lock with password for each company,
+-- only admin can add a lock to company so the employees can not access, and give them message access denied").
+-- Only an owner adds or removes a lock. Everyone, owners too, types the password to open a locked company.
+-- Opening lasts until that person leaves the company (at most 8 hours). The database itself hides a locked
+-- company's records, paystubs, emails, client hours and SINs from anyone who has not typed the password.
+-- =====================================================================
+create table if not exists public.pc_locks (
+  company_id text primary key,
+  company_name text,
+  pw_hash text not null,
+  locked_by text,
+  locked_at timestamptz not null default now()
+);
+alter table public.pc_locks enable row level security;
+revoke all on public.pc_locks from anon, authenticated;
+
+create table if not exists public.pc_unlocks (
+  email text not null,
+  company_id text not null,
+  until timestamptz not null,
+  primary key (email, company_id)
+);
+alter table public.pc_unlocks enable row level security;
+revoke all on public.pc_unlocks from anon, authenticated;
+
+-- may the signed-in person see this company? (not locked, or they typed its password)
+create or replace function public.pc_can_open(p_id text) returns boolean
+language sql stable security definer set search_path = public as $fn$
+  select not exists (select 1 from public.pc_locks l where l.company_id = p_id)
+      or exists (select 1 from public.pc_unlocks u where u.company_id = p_id and lower(u.email) = lower(public.my_email()) and u.until > now())
+$fn$;
+grant execute on function public.pc_can_open(text) to authenticated;
+
+-- the list of locked companies (names only), so the dashboard can show them with a lock
+create or replace function public.pc_locked_list() returns jsonb
+language sql stable security definer set search_path = public as $fn$
+  select case when public.is_admin() then coalesce((select jsonb_agg(jsonb_build_object('id', l.company_id, 'name', l.company_name,
+           'open', public.pc_can_open(l.company_id)) order by l.company_name) from public.pc_locks l), '[]'::jsonb) else '[]'::jsonb end
+$fn$;
+
+create or replace function public.pc_lock_set(p_id text, p_pw text) returns void
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare nm text;
+begin
+  if not public.is_owner() then raise exception 'Only an owner can lock a company.'; end if;
+  if length(coalesce(p_pw, '')) < 6 then raise exception 'The password must have at least 6 characters.'; end if;
+  if exists (select 1 from public.pc_locks where company_id = p_id) then raise exception 'This company is already locked.'; end if;
+  select data ->> 'name' into nm from public.pc_companies where id = p_id;
+  if nm is null then raise exception 'Company not found in the shared records.'; end if;
+  insert into public.pc_locks (company_id, company_name, pw_hash, locked_by) values (p_id, nm, extensions.crypt(p_pw, extensions.gen_salt('bf')), public.my_email());
+  -- the owner who locks it stays in until they leave the company
+  insert into public.pc_unlocks (email, company_id, until) values (lower(public.my_email()), p_id, now() + interval '8 hours')
+    on conflict (email, company_id) do update set until = excluded.until;
+  insert into public.pc_audit (who, company_id, company_name, action) values (public.my_email(), p_id, nm, 'Locked the company with a password');
+end $fn$;
+
+create or replace function public.pc_lock_open(p_id text, p_pw text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare l public.pc_locks%rowtype;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  select * into l from public.pc_locks where company_id = p_id;
+  if not found then return true; end if;
+  if l.pw_hash <> extensions.crypt(coalesce(p_pw, ''), l.pw_hash) then
+    perform pg_sleep(1);
+    insert into public.pc_audit (who, company_id, company_name, action) values (public.my_email(), p_id, l.company_name, 'Wrong lock password: access denied');
+    return false;
+  end if;
+  insert into public.pc_unlocks (email, company_id, until) values (lower(public.my_email()), p_id, now() + interval '8 hours')
+    on conflict (email, company_id) do update set until = excluded.until;
+  insert into public.pc_audit (who, company_id, company_name, action) values (public.my_email(), p_id, l.company_name, 'Opened the locked company');
+  return true;
+end $fn$;
+
+-- leaving the company (or starting the app) closes it again; p_id null closes all of them
+create or replace function public.pc_lock_close(p_id text default null) returns void
+language sql security definer set search_path = public as $fn$
+  delete from public.pc_unlocks where lower(email) = lower(public.my_email()) and (p_id is null or company_id = p_id)
+$fn$;
+
+create or replace function public.pc_lock_remove(p_id text, p_pw text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare l public.pc_locks%rowtype;
+begin
+  if not public.is_owner() then raise exception 'Only an owner can remove a lock.'; end if;
+  select * into l from public.pc_locks where company_id = p_id;
+  if not found then return true; end if;
+  if l.pw_hash <> extensions.crypt(coalesce(p_pw, ''), l.pw_hash) then perform pg_sleep(1); return false; end if;
+  delete from public.pc_locks where company_id = p_id;
+  delete from public.pc_unlocks where company_id = p_id;
+  insert into public.pc_audit (who, company_id, company_name, action) values (public.my_email(), p_id, l.company_name, 'Removed the lock');
+  return true;
+end $fn$;
+
+revoke all on function public.pc_locked_list() from public;
+revoke all on function public.pc_lock_set(text, text) from public;
+revoke all on function public.pc_lock_open(text, text) from public;
+revoke all on function public.pc_lock_close(text) from public;
+revoke all on function public.pc_lock_remove(text, text) from public;
+grant execute on function public.pc_locked_list() to authenticated;
+grant execute on function public.pc_lock_set(text, text) to authenticated;
+grant execute on function public.pc_lock_open(text, text) to authenticated;
+grant execute on function public.pc_lock_close(text) to authenticated;
+grant execute on function public.pc_lock_remove(text, text) to authenticated;
+
+-- the records of a locked company are hidden until its password is typed
+drop policy if exists pc_companies_admin on public.pc_companies;
+create policy pc_companies_admin on public.pc_companies for select to authenticated using (public.is_admin() and public.pc_can_open(id));
+drop policy if exists pc_audit_admin on public.pc_audit;
+create policy pc_audit_admin on public.pc_audit for select to authenticated using (public.is_admin() and (company_id is null or public.pc_can_open(company_id)));
+
+-- saving, deleting and SINs check the lock too
+create or replace function public.pc_save_company(p_id text, p_data jsonb, p_expected int, p_note text default null)
+returns jsonb language plpgsql security definer set search_path = public as $fn$
+declare cur public.pc_companies%rowtype; who text := public.my_email(); nv int;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  if not public.pc_can_open(p_id) then raise exception 'Access denied: this company is locked.'; end if;
+  select * into cur from public.pc_companies where id = p_id for update;
+  if found then
+    if cur.version <> coalesce(p_expected, 0) then
+      return jsonb_build_object('conflict', true, 'version', cur.version, 'updated_by', cur.updated_by, 'updated_at', cur.updated_at);
+    end if;
+    nv := cur.version + 1;
+    update public.pc_companies set data = p_data, version = nv, updated_by = who, updated_at = now() where id = p_id;
+  else
+    if coalesce(p_expected, 0) <> 0 then
+      return jsonb_build_object('conflict', true, 'deleted', true);
+    end if;
+    nv := 1;
+    insert into public.pc_companies (id, data, version, updated_by) values (p_id, p_data, 1, who);
+  end if;
+  update public.pc_locks set company_name = p_data ->> 'name' where company_id = p_id;
+  insert into public.pc_audit (who, company_id, company_name, action, version)
+  values (who, p_id, p_data ->> 'name', left(coalesce(nullif(p_note, ''), case when nv = 1 then 'Added' else 'Updated' end), 300), nv);
+  return jsonb_build_object('version', nv);
+end $fn$;
+
+create or replace function public.pc_delete_company(p_id text) returns void
+language plpgsql security definer set search_path = public as $fn$
+declare nm text;
+begin
+  if not public.is_owner() then raise exception 'Only the owner can permanently delete a company.'; end if;
+  if exists (select 1 from public.pc_locks where company_id = p_id) then raise exception 'This company is locked: remove the lock first (Setup tab).'; end if;
+  select data ->> 'name' into nm from public.pc_companies where id = p_id;
+  delete from public.pc_companies where id = p_id;
+  delete from public.pc_sins where company_id = p_id;
+  insert into public.pc_audit (who, company_id, company_name, action) values (public.my_email(), p_id, nm, 'Deleted the company');
+end $fn$;
+
+create or replace function public.pc_get_sins(p_company text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare k text := public.pc_key();
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('company_id', company_id, 'emp_id', emp_id,
+            'sin', extensions.pgp_sym_decrypt(sin_enc, k)))
+          from public.pc_sins where (p_company is null or company_id = p_company) and public.pc_can_open(company_id)), '[]'::jsonb);
+end $fn$;
+
+-- client-portal copies: paystubs, emails, employees and client hours of a locked company are hidden too
+do $p$ begin
+  if to_regclass('public.portal_docs') is not null then
+    drop policy if exists docs_admin on public.portal_docs;
+    create policy docs_admin on public.portal_docs for all to authenticated
+      using (public.is_admin() and public.pc_can_open(company_id)) with check (public.is_admin() and public.pc_can_open(company_id));
+  end if;
+  if to_regclass('public.mail_outbox') is not null then
+    drop policy if exists outbox_admin on public.mail_outbox;
+    create policy outbox_admin on public.mail_outbox for all to authenticated
+      using (public.is_admin() and (company_id is null or public.pc_can_open(company_id))) with check (public.is_admin());
+  end if;
+  if to_regclass('public.employees') is not null then
+    drop policy if exists employees_read on public.employees;
+    create policy employees_read on public.employees for select to authenticated
+      using ((public.is_admin() and public.pc_can_open(company_id)) or public.has_company(company_id));
+    drop policy if exists employees_admin on public.employees;
+    create policy employees_admin on public.employees for all to authenticated
+      using (public.is_admin() and public.pc_can_open(company_id)) with check (public.is_admin() and public.pc_can_open(company_id));
+  end if;
+  if to_regclass('public.submissions') is not null then
+    drop policy if exists subs_read on public.submissions;
+    create policy subs_read on public.submissions for select to authenticated
+      using ((public.is_admin() and public.pc_can_open(company_id)) or public.has_company(company_id));
+  end if;
+end $p$;
+
+-- a locked company is never removed from the client portal by an office computer that cannot see it
+create or replace function public.pc_keep_locked_company() returns trigger
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if exists (select 1 from public.pc_locks where company_id = old.id) then return null; end if;
+  return old;
+end $fn$;
+do $t$ begin
+  if to_regclass('public.companies') is not null then
+    drop trigger if exists pc_keep_locked_company on public.companies;
+    create trigger pc_keep_locked_company before delete on public.companies for each row execute function public.pc_keep_locked_company();
+  end if;
+end $t$;
 </script>
 <script id="crm-script" type="text/plain">-- =====================================================================
 -- Payroll Centre: company names from the MMTAX CRM
@@ -1931,6 +2142,7 @@ function renderDash(){
     if(r.arch) return '<tr class="archived"><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">Archived '+esc(String(co.archivedAt||"").slice(0,10))+'</div></td><td>'+(FREQ[co.freq]||{}).label+'</td><td class="num">–</td><td colspan="3"><span class="pill idle">Archived</span></td><td></td><td class="act"><button class="ghost sm" data-restore="'+co.id+'">Restore</button> <button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>';
     return '<tr><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">'+esc(co.contact||"")+(co.contactEmail?" · "+esc(co.contactEmail):"")+'</div></td><td>'+(FREQ[co.freq]||{}).label+'</td><td class="num">'+co.employees.filter(function(e){return e.active!==false;}).length+'</td><td>'+(per?longDate(per.payDate)+'<div class="sub">'+periodText(per.start,per.end)+"</div>":'<span class="sub">Set up the pay calendar</span>')+'</td><td'+(late?' class="bad-t"':"")+'>'+(per?longDate(r.dl):"")+'</td><td>'+(per?pill(r.st):pill("setup"))+'</td><td class="num">'+(r.rem.total?m$(r.rem.total):"–")+'</td><td class="act"><button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>'; }).join(""):'<tr><td colspan="8" class="empty">No companies yet. Click <b>Add company</b> to start.</td></tr>';
   $("dash-rem-btn").textContent=k.rem?"Prepare "+k.rem+" reminder email"+(k.rem>1?"s":""):"Prepare reminder emails";
+  if(typeof lockDashRows==="function") lockDashRows(rows.length);
 }
 $("dash-showarch").addEventListener("change",renderDash);
 $("dash-rows").addEventListener("click",function(ev){ var rs=ev.target.closest("[data-restore]"); if(rs){ restoreCo(store.companies.find(function(c){return c.id===rs.dataset.restore;})); return; } var b=ev.target.closest("[data-open]"); if(!b) return; ev.preventDefault(); openCo(b.dataset.open); });
@@ -1999,7 +2211,7 @@ $("cs-arch").addEventListener("click",function(){ var co=CO();
   if(co.archived){ restoreCo(co); return; }
   if(!confirm("Archive "+(co.name||"this company")+"?\n\n• It disappears from the dashboard (tick \"Show archived\" to see it).\n• Reminders and PD7A emails stop.\n• The client can no longer sign in to the payroll portal.\n• All payroll records stay here, and you can restore it any time.")) return;
   archiveCo(co); view.page="dash"; render(); msg((co.name||"Company")+" archived.","ok"); });
-$("cs-del").addEventListener("click",function(){ var co=CO(), paid=(co.runs||[]).some(function(r){return r.status==="paid";});
+$("cs-del").addEventListener("click",function(){ if(typeof lockedIds==="function"&&lockedIds()[view.co]){ alert("This company is locked. Remove the lock first (above), then delete it."); return; } var co=CO(), paid=(co.runs||[]).some(function(r){return r.status==="paid";});
   if(paid&&!confirm((co.name||"This company")+" has payroll history. CRA requires payroll records to be kept for 6 years, so archiving is usually better.\n\nDelete anyway? (Click Cancel, then Archive this company, to keep the records.)")) return;
   var typed=prompt("This permanently deletes "+(co.name||"this company")+" and all its payroll history from this computer and from the client portal. It cannot be undone.\n\nType DELETE to confirm:"); if(typed==null||typed.trim().toUpperCase()!=="DELETE") return;
   store.portalDeleted=(store.portalDeleted||[]).concat([co.id]); store.companies=store.companies.filter(function(c){return c!==co;}); persistNow(); if(typeof portalPushArchive==="function") portalPushArchive().catch(function(){}); view.page="dash"; render(); msg("Company deleted.","ok"); });
@@ -2457,16 +2669,38 @@ function renderHist(){
   $("hist-rows").innerHTML=runs.length?runs.map(function(r){ var t=r.tot||{}, vs=r.versions||[];
     var tag=r.correcting?' <span class="pill warn">Being corrected</span>':(vs.length?' <span class="pill info">Corrected</span>':"");
     var vl=vs.map(function(v,i){ return '<div class="sub">'+(i?"Version "+(i+1):"Original")+" issued "+esc(longDate(String(v.paidAt||v.at).slice(0,10)))+" · net "+money((v.tot||{}).net)+" · changed "+esc(new Date(v.at).toLocaleDateString("en-CA"))+(v.reason?": "+esc(v.reason):"")+' · <button class="linkbtn" data-hver="'+r.payDate+"|"+i+'">'+(i?"Version "+(i+1)+" stubs":"Original stubs")+"</button></div>"; }).join("");
-    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
+    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hedit="'+r.payDate+'">Edit</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button> · <button class="linkbtn" style="color:var(--bad)" data-hdel="'+r.payDate+'">Delete</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
 }
 $("hist-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("button"); if(!b) return; var co=CO();
   if(b.dataset.hver){ var pp=b.dataset.hver.split("|"), rr=(co.runs||[]).find(function(r){return r.payDate===pp[0];}), v=rr.versions[+pp[1]];
     b.disabled=true; var st=await runStubs(co,{start:rr.start,end:rr.end,payDate:rr.payDate,results:v.results,revised:v.revised});
     save(zipBlob(st.map(function(s){return {name:s.name.replace(/\.pdf$/," - "+(+pp[1]?"version "+(+pp[1]+1):"original")+".pdf"),data:s.bytes};})),clean(co.name)+" - Pay stubs "+rr.payDate+" - "+(+pp[1]?"version "+(+pp[1]+1):"original")+".zip"); b.disabled=false; return; }
-  var pdy=b.dataset.hopen||b.dataset.hzip||b.dataset.hreg, run=(co.runs||[]).find(function(r){return r.payDate===pdy;});
+  var pdy=b.dataset.hopen||b.dataset.hzip||b.dataset.hreg||b.dataset.hedit||b.dataset.hdel, run=(co.runs||[]).find(function(r){return r.payDate===pdy;});
   if(b.dataset.hopen){ view.tab="run"; view.per=pdy; render(); }
+  /* Edit and Delete on each finished pay run (owner FM, 2026-12-07: "add delete if we want to delete the calculation
+     for one period and add edit"). Edit = "Correct this pay run" (the original paystubs are kept). */
+  if(b.dataset.hedit){ view.tab="run"; view.per=pdy; render(); if(run&&run.status==="paid") $("run-reopen").click(); return; }
+  if(b.dataset.hdel){ deletePayRun(co,run); return; }
   if(b.dataset.hzip){ b.disabled=true; await downloadStubsZip(co,run); b.disabled=false; }
   if(b.dataset.hreg) save(registerWorkbook(co,[run]),clean(co.name)+" - Payroll register "+run.payDate+".xlsx"); });
+/* Delete a finished pay run: the period goes back to "not paid" and can be done again. A copy is kept in the company's
+   records (deletedRuns, not shown) and its paystubs leave the client portal. Paystubs or PD7As already emailed are not
+   taken back. */
+function deletePayRun(co,run){ if(!run) return;
+  var later=(co.runs||[]).some(function(r){ return r.status==="paid"&&r.payDate>run.payDate&&yearOf(r.payDate)===yearOf(run.payDate); });
+  var typed=prompt("Delete the pay run of "+longDate(run.payDate)+" ("+periodText(run.start,run.end)+") for "+(co.name||"this company")+"?\n\n"+
+    "Its calculation, paystubs and records are removed, and the period goes back to not paid so it can be done again. Paystubs or PD7As already emailed are not taken back."+
+    (later?"\n\nLater pay runs this year are already finished: their paystubs keep the year-to-date amounts they were issued with. To change only the amounts, use Edit instead.":"")+
+    "\n\nType DELETE to confirm:");
+  if(typed==null||typed.trim().toUpperCase()!=="DELETE") return;
+  var now=new Date().toISOString(), copy=JSON.parse(JSON.stringify(run)); copy.deletedAt=now;
+  co.deletedRuns=(co.deletedRuns||[]).concat([copy]);
+  co.runs=(co.runs||[]).filter(function(r){ return r!==run; });
+  if(view.per===run.payDate) view.per=null;
+  var keys=Object.keys(run.results||{}).map(function(id){ return "stub:"+run.payDate+":"+id; });
+  persistNow(); render(); msg("Pay run of "+longDate(run.payDate)+" deleted. The period can be done again on the Pay run tab.","ok");
+  if(keys.length&&typeof portalApi!=="undefined") portalApi.session().then(function(ss){ if(ss) return portalApi.q(function(c){ return c.from("portal_docs").delete().eq("company_id",co.id).in("doc_key",keys); }); }).catch(function(e){ console.error(e); });
+}
 $("hist-file").addEventListener("click",function(){ var co=CO(); save(companyWorkbook(co),clean(co.name)+" - Payroll file "+today()+".xlsx"); });
 $("hist-json").addEventListener("click",function(){ var co=CO(); save(new Blob([JSON.stringify({payrollCentre:1,company:co},null,1)],{type:"application/json"}),clean(co.name)+" - Payroll backup "+today()+".json"); });
 
@@ -2685,7 +2919,7 @@ async function portalPushArchive(){
   /* with shared records on, the portal must show exactly the office's companies: remove leftovers from old copies */
   if(store.settings.cloud==="1"&&typeof CLOUD!=="undefined"&&CLOUD.started&&store.companies.length){
     try{ var mine={}; store.companies.forEach(function(c){ mine[c.id]=1; });
-      var shared=await portalApi.q(function(c){ return c.from("pc_companies").select("id"); }), sh={}; shared.forEach(function(r){ sh[r.id]=1; });
+      var shared=await portalApi.q(function(c){ return c.from("pc_companies").select("id"); }), sh={}; shared.forEach(function(r){ sh[r.id]=1; }); (CLOUD.locked||[]).forEach(function(l){ sh[l.id]=1; }); /* locked companies are hidden, not gone (owner FM, 2026-12-07) */
       var onPortal=await portalApi.q(function(c){ return c.from("companies").select("id"); });
       var stale=onPortal.map(function(r){return r.id;}).filter(function(id){ return !mine[id]&&!sh[id]; });
       if(stale.length) await portalApi.q(function(c){ return c.from("companies").delete().in("id",stale); });
@@ -3183,7 +3417,9 @@ async function cloudPush(){
     var sp=stripSins(co), h=hashOf(sp.data);
     if(h!==CLOUD.hash[co.id]){
       var prev=CLOUD.hash[co.id]?JSON.parse(CLOUD.hash[co.id]):null;
-      var r=await rpc("pc_save_company",{p_id:co.id,p_data:sp.data,p_expected:CLOUD.vers[co.id]||0,p_note:changeNote(prev,sp.data)});
+      var r;
+      try{ r=await rpc("pc_save_company",{p_id:co.id,p_data:sp.data,p_expected:CLOUD.vers[co.id]||0,p_note:changeNote(prev,sp.data)}); }
+      catch(e){ if(/locked/i.test(e.message)){ notes.push((co.name||"A company")+" is locked: your last change to it was not saved. Open it with the password and make the change again."); lockForget(co.id); delete ids[co.id]; i--; continue; } throw e; }
       if(r&&r.conflict){ var mr=await cloudMergeSave(co,prev,sp); if(mr.note) notes.push(mr.note); continue; }
       CLOUD.vers[co.id]=r.version; CLOUD.hash[co.id]=h;
     }
@@ -3279,6 +3515,7 @@ async function cloudPullSettings(force){
 }
 async function cloudPull(){
   var list=await portalApi.q(function(c){ return c.from("pc_companies").select("id,version,updated_by,updated_at"); }), changed=false, seen={};
+  try{ var lk=await rpc("pc_locked_list")||[]; if(hashOf(lk)!==hashOf(CLOUD.locked||[])) changed=true; CLOUD.locked=lk; }catch(e){ CLOUD.locked=[]; } /* no lock script in Supabase yet: no locks */
   for(var i=0;i<list.length;i++){ var r=list[i]; seen[r.id]=1; if((CLOUD.vers[r.id]||0)!==r.version){ await cloudPullCompany(r.id); changed=true; } }
   for(var k=store.companies.length-1;k>=0;k--){ var c=store.companies[k]; if(!seen[c.id]&&CLOUD.vers[c.id]){ store.companies.splice(k,1); delete CLOUD.vers[c.id]; delete CLOUD.hash[c.id]; changed=true; } }
   if(await cloudPullSettings()) changed=true;
@@ -3288,6 +3525,7 @@ async function cloudPull(){
 
 /* after a restart: remember which versions this computer has, and load the SINs (they aren't kept on disk) */
 async function cloudInit(){
+  try{ await rpc("pc_lock_close",{p_id:null}); }catch(e){} /* a new start of the app: locked companies need the password again */
   CLOUD.vers=Object.assign({},store.cloudVers||{}); CLOUD.hash={}; CLOUD.sinHash={};
   var sins=await rpc("pc_get_sins",{p_company:null})||[], sm={}; sins.forEach(function(x){ sm[x.company_id+"|"+x.emp_id]=x.sin; });
   store.companies.forEach(function(co){ (co.employees||[]).forEach(function(e){ var v=sm[co.id+"|"+e.id]; if(v) e.sin=v; });
@@ -3319,7 +3557,10 @@ document.addEventListener("focusout",function(){ if(CLOUD.pendingRender){ setTim
 var _persistNowLocal=persistNow;
 persistNow=async function(){ await _persistNowLocal(); if(cloudOn()){ clearTimeout(CLOUD.timer); CLOUD.timer=setTimeout(cloudSync,800); } };
 var _diskCopy=diskCopy;
-diskCopy=function(s){ var c=_diskCopy(s); if(s.settings&&s.settings.cloud==="1") (c.companies||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ delete e.sin; }); }); return c; };
+diskCopy=function(s){ var c=_diskCopy(s); if(s.settings&&s.settings.cloud==="1") (c.companies||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ delete e.sin; }); });
+  /* a locked company is never kept on this computer's disk (owner FM, 2026-12-07) */
+  var L=lockedIds(); if(Object.keys(L).length){ c.companies=(c.companies||[]).filter(function(co){ return !L[co.id]; }); if(c.cloudVers) Object.keys(L).forEach(function(id){ delete c.cloudVers[id]; }); }
+  return c; };
 setInterval(function(){ if(cloudOn()&&!document.hidden) cloudSync(); },15000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden&&cloudOn()) cloudSync(); });
 
@@ -3394,6 +3635,79 @@ var _render0=render;
 render=function(){ _render0(); cloudBadge(); };
 /* start: after load, sync if this computer uses the shared records */
 setTimeout(function(){ if(cloudOn()) cloudSync(); },1500);
+
+
+/* ===================== Company locks =====================
+   owner FM, 2026-12-07: "add lock for each company, the lock with password for each company, only admin can add a lock
+   to company so the employees can not access, and give them message access denied". FM chose: everyone, owners too,
+   types the password. Supabase hides a locked company until its password is typed (see the end of cloud_sql.sql);
+   it closes again when the person leaves the company, restarts the app, or after 8 hours. */
+CLOUD.locked=[];
+var LOCK={open:null};
+function lockedIds(){ var m={}; (CLOUD.locked||[]).forEach(function(l){ m[l.id]=l; }); return m; }
+function lockForget(id){ var i=store.companies.findIndex(function(c){ return c.id===id; }); if(i>=0) store.companies.splice(i,1);
+  delete CLOUD.vers[id]; delete CLOUD.hash[id]; delete CLOUD.sinHash[id]; if(store.cloudVers) delete store.cloudVers[id]; }
+async function lockFlush(){ for(var w=0;w<50&&CLOUD.busy;w++) await sleep(200); clearTimeout(CLOUD.timer); clearTimeout(saveT); await cloudSync(); for(var v=0;v<50&&CLOUD.busy;v++) await sleep(200); }
+async function lockRefresh(){ try{ CLOUD.locked=await rpc("pc_locked_list")||[]; }catch(e){ CLOUD.locked=[]; } }
+async function lockLeave(id){
+  try{ await lockFlush(); if(LOCK.open===id) return; /* opened again meanwhile */ await rpc("pc_lock_close",{p_id:id}); }catch(e){ console.error(e); }
+  if(LOCK.open===id) return;
+  lockForget(id); await _persistNowLocal(); if(view.page==="dash") renderDash();
+}
+/* the password box */
+function lockAsk(title,sub,okLabel,fn){
+  var d=$("lockdlg"), pw=$("lockdlg-pw"), err=$("lockdlg-err"), ok=$("lockdlg-ok");
+  $("lockdlg-t").textContent=title; $("lockdlg-s").textContent=sub; ok.textContent=okLabel; pw.value=""; err.hidden=true; d.hidden=false; setTimeout(function(){ pw.focus(); },30);
+  var close=function(){ d.hidden=true; ok.onclick=null; $("lockdlg-x").onclick=null; pw.onkeydown=null; };
+  ok.onclick=async function(){ if(ok.disabled) return; if(!pw.value){ err.textContent="Type the password."; err.hidden=false; return; }
+    ok.disabled=true; try{ var r=await fn(pw.value); if(r===true){ close(); return; } err.textContent=r; err.hidden=false; pw.value=""; pw.focus(); }
+    catch(e){ err.textContent=e.message; err.hidden=false; } finally{ ok.disabled=false; } };
+  $("lockdlg-x").onclick=close; pw.onkeydown=function(e){ if(e.key==="Enter") ok.onclick(); if(e.key==="Escape") close(); };
+}
+var DENIED="Access denied. The password is not right.";
+function lockOpen(id){ var l=lockedIds()[id]; if(!l) return;
+  lockAsk((l.name||"This company")+" is locked","Type the company's password to open it.","Open",async function(pw){
+    var ok=await rpc("pc_lock_open",{p_id:id,p_pw:pw}); if(!ok) return DENIED;
+    await cloudPullCompany(id,true); await lockRefresh(); LOCK.open=id; openCo(id); return true; });
+}
+/* dashboard: locked companies show with a lock and no details */
+function lockDashRows(nRows){ var tb=$("dash-rows"); if(!tb) return; var have={}; store.companies.forEach(function(c){ have[c.id]=1; });
+  var hid=(CLOUD.locked||[]).filter(function(l){ return !have[l.id]; }); if(!hid.length) return;
+  var html=hid.map(function(l){ return '<tr class="locked"><td><b>'+esc(l.name||"(locked company)")+'</b><div class="sub">Locked with a password</div></td><td colspan="6"><span class="pill warn">Locked</span></td><td class="act"><button class="ghost sm" data-lockopen="'+esc(l.id)+'">Open</button></td></tr>'; }).join("");
+  if(nRows) tb.insertAdjacentHTML("beforeend",html); else tb.innerHTML=html;
+  $("k-co").textContent=N($("k-co").textContent)+hid.length;
+}
+$("dash-rows").addEventListener("click",function(ev){ var b=ev.target.closest("[data-lockopen]"); if(b){ ev.preventDefault(); lockOpen(b.dataset.lockopen); } });
+/* Setup tab: only owners lock or unlock */
+function lockSetupPaint(){ var co=CO(), fs=$("cs-lockset"); if(!co||!fs) return;
+  var on=cloudOn()&&CLOUD.started, L=lockedIds()[co.id];
+  fs.hidden=isStaff();
+  $("cs-lock-new").hidden=!on||!!L; $("cs-lock").hidden=!on||!!L; $("cs-unlock").hidden=!on||!L;
+  $("cs-lock-note").textContent=!on?"Sign in and use the shared records (Settings) to lock a company."
+    :L?"Locked. Everyone, owners too, must type the password to open this company; anyone else sees \"Access denied\". It locks again when you leave it."
+    :"Only an owner can lock a company. After that, everyone must type this password to open it; anyone without it sees \"Access denied\". Keep the password safe: it cannot be shown again.";
+}
+$("cs-lock").addEventListener("click",async function(){ var co=CO(), a=$("cs-lockpw").value, b=$("cs-lockpw2").value;
+  if(a.length<6){ alert("The password must have at least 6 characters."); return; } if(a!==b){ alert("The two passwords are not the same."); return; }
+  if(!confirm("Lock "+(co.name||"this company")+" with this password?\n\nEveryone, you too, will need it to open the company.")) return;
+  var btn=$("cs-lock"); btn.disabled=true;
+  try{ await lockFlush(); await rpc("pc_lock_set",{p_id:co.id,p_pw:a}); await lockRefresh(); LOCK.open=co.id; $("cs-lockpw").value=""; $("cs-lockpw2").value=""; render();
+    msg((co.name||"The company")+" is locked. It closes when you leave it; then the password is needed to open it.","ok"); }
+  catch(e){ alert(/pc_lock_set|schema cache|function/i.test(e.message)?"The lock is not set up in Supabase yet. In Settings, click \"Copy the shared-records script\", run it in Supabase › SQL Editor, then try again.":e.message); }
+  finally{ btn.disabled=false; } });
+$("cs-unlock").addEventListener("click",function(){ var co=CO(), id=co.id;
+  lockAsk("Remove the lock","Type the password of "+(co.name||"this company")+" to remove its lock.","Remove the lock",async function(pw){
+    var ok=await rpc("pc_lock_remove",{p_id:id,p_pw:pw}); if(!ok) return DENIED;
+    await lockRefresh(); if(LOCK.open===id) LOCK.open=null; render(); msg("The lock is removed.","ok"); return true; }); });
+/* leaving a locked company closes it again */
+var _renderNoLock=render;
+render=function(){ _renderNoLock.apply(this,arguments);
+  var cur=view.page==="co"?view.co:null;
+  if(LOCK.open&&LOCK.open!==cur){ var id=LOCK.open; LOCK.open=null; lockLeave(id); }
+  if(cur&&lockedIds()[cur]) LOCK.open=cur;
+  var p=$("co-lockpill"); if(p) p.hidden=!(cur&&lockedIds()[cur]);
+  if(cur) lockSetupPaint(); };
+if(window.__pc) window.__pc.diskCopy=function(s){ return diskCopy(s); }; /* for the browser tests */
 
 /* ===================== MMTAX CRM: company names come from the CRM ===================== */
 /* Owner, 2026-11-28: the CRM is the master for company information; "I want the CRM name to replace the payroll".
@@ -3586,7 +3900,13 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="522bc6ce102d";window.__APPKEY="office";window.__VURL="../version.json";
+<div id="lockdlg" class="lockdlg" hidden role="dialog" aria-modal="true" aria-labelledby="lockdlg-t"><div class="panel lockbox">
+  <h3 id="lockdlg-t" style="margin:0 0 6px">Locked company</h3><p class="sub" id="lockdlg-s" style="margin:0 0 12px">Type the company's password to open it.</p>
+  <label>Password<input id="lockdlg-pw" type="password" autocomplete="off"></label>
+  <div id="lockdlg-err" class="lockerr" hidden></div>
+  <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
+</div></div>
+<script>window.__BUILD="7e71ad7a4688";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
