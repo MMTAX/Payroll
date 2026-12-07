@@ -81,7 +81,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mu
 input,select,textarea{font:inherit;font-size:13px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
 select{background:var(--panel)}
 input[type=color]{padding:2px;height:34px;background:var(--panel)}
-input[type=checkbox]{accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);flex:none;padding:0;width:auto}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input:disabled{background:var(--sunk);color:var(--muted)}
 textarea{resize:vertical}
@@ -284,10 +284,12 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           </div>
           <div class="sub" id="ef-vacInfo" style="margin-top:6px"></div>
           <div id="ef-vacBal" style="margin-top:8px"></div></fieldset>
-          <fieldset class="fset"><legend>Tax &amp; deductions (blank = basic)</legend><div class="g3">
-            <label>TD1 federal claim<input id="ef-td1Fed" inputmode="decimal"></label><label>TD1ON claim<input id="ef-td1On" inputmode="decimal"></label><label>Ontario dependants<input id="ef-deps" inputmode="decimal"></label>
-            <label>Extra tax per pay<input id="ef-extraTax" inputmode="decimal"></label><label>RRSP / RPP per pay<input id="ef-rrsp" inputmode="decimal"></label><label>Union dues per pay<input id="ef-union" inputmode="decimal"></label>
-            <label>Taxable benefit per pay<input id="ef-benefit" inputmode="decimal"></label><label class="chk" style="align-self:end"><input type="checkbox" id="ef-cppEx"> CPP exempt</label><label class="chk" style="align-self:end"><input type="checkbox" id="ef-eiEx"> EI exempt</label>
+          <fieldset class="fset"><legend>Tax &amp; deductions</legend><div class="g3">
+            <div class="ticks" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 28px"><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-td1FedNo"> No federal basic amount</label><label class="chk"><input type="checkbox" id="ef-td1OnNo"> No Ontario basic amount</label></span><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-cppEx"> CPP exempt</label><label class="chk"><input type="checkbox" id="ef-eiEx"> EI exempt</label></span></div>
+            <div class="sub" id="ef-td1Info" style="grid-column:1/-1"></div>
+            <label id="ef-td1Fed-l" hidden>TD1 federal claim (other amount)<input id="ef-td1Fed" inputmode="decimal" placeholder="blank = basic amount"></label><label id="ef-td1On-l" hidden>TD1ON claim (other amount)<input id="ef-td1On" inputmode="decimal" placeholder="blank = basic amount"></label><span id="ef-td1Pad" hidden></span>
+            <label>Ontario dependants<input id="ef-deps" inputmode="decimal"></label><label>Extra tax per pay<input id="ef-extraTax" inputmode="decimal"></label><label>RRSP / RPP per pay<input id="ef-rrsp" inputmode="decimal"></label>
+            <label>Union dues per pay<input id="ef-union" inputmode="decimal"></label><label>Taxable benefit per pay<input id="ef-benefit" inputmode="decimal"></label>
           </div></fieldset>
           <fieldset class="fset"><legend>Opening balances (only if paid earlier this year before using the Payroll Centre)</legend><div class="g3">
             <label>Year<input id="eo-year" inputmode="numeric" placeholder="2026"></label><label>Gross pay<input id="eo-gross" inputmode="decimal"></label><label>CPP<input id="eo-cpp" inputmode="decimal"></label>
@@ -1954,7 +1956,7 @@ function renderEmps(){
   if(e){
     EMP_F.forEach(function(k){ $("ef-"+k).value=e[k]==null?"":e[k]; }); $("ef-sin").type="password"; $("ef-sinShow").textContent="Show";
     $("ef-active").checked=e.active!==false; $("ef-cppEx").checked=!!e.cppEx; $("ef-eiEx").checked=!!e.eiEx; $("ef-vacExempt").checked=!!e.vacExempt;
-    renderVac(co,e);
+    renderVac(co,e); renderTd1(e);
     if(fixOpenYear(e)) persist();
     OPEN_F.forEach(function(k){ $("eo-"+k).value=(e.open||{})[k]==null?"":(e.open||{})[k]; });
     $("ef-title").textContent=empName(e);
@@ -1962,13 +1964,31 @@ function renderEmps(){
   }
 }
 function empMissing(e){ var m=[]; if(!e.first&&!e.last) m.push("name"); if(!N(e.rate)) m.push("rate"); if(!e.hire) m.push("hire date"); if(!e.addr1) m.push("address"); return m; }
-$("emp-rows").addEventListener("click",function(ev){ var tr=ev.target.closest("[data-emp]"); if(!tr) return; empSel=tr.dataset.emp; $("ef-vacSel").dataset.custom=""; renderEmps(); $("emp-form").scrollIntoView({behavior:"smooth",block:"nearest"}); });
+$("emp-rows").addEventListener("click",function(ev){ var tr=ev.target.closest("[data-emp]"); if(!tr) return; empSel=tr.dataset.emp; td1Other=false; $("ef-vacSel").dataset.custom=""; renderEmps(); $("emp-form").scrollIntoView({behavior:"smooth",block:"nearest"}); });
 $("emp-add").addEventListener("click",function(){ var co=CO(), e=newEmp(co); co.employees.push(e); empSel=e.id; persist(); renderEmps(); $("ef-first").focus(); });
 EMP_F.forEach(function(k){ var el=$("ef-"+k); el.addEventListener(el.tagName==="SELECT"?"change":"input",function(){ var co=CO(), e=co.employees.find(function(x){return x.id===empSel;}); if(!e) return;
   if(k==="id"){ var v=el.value.trim(); if(!v||co.employees.some(function(x){return x!==e&&x.id===v;})){ el.classList.add("badin"); return; } el.classList.remove("badin"); (co.runs||[]).forEach(function(r){ if(r.entries[e.id]){ r.entries[v]=r.entries[e.id]; delete r.entries[e.id]; } if(r.results&&r.results[e.id]){ r.results[v]=r.results[e.id]; delete r.results[e.id]; } }); e.id=v; empSel=v; }
   else e[k]=el.value;
   persist(); if(k==="ptype") $("ef-rate-l").textContent=e.ptype==="Salary"?"Annual salary ($)":"Hourly rate ($)"; if(["first","last","ptype","rate","hire","position","addr1"].indexOf(k)>=0) renderEmpsList(); }); });
 function renderEmpsList(){ var keep=document.activeElement; var id=keep&&keep.id; renderEmps(); if(id&&$(id)) $(id).focus(); }
+/* TD1 claims (owner FM, 2026-12-07: "always take the TD federal claim and the ontario one the basic, and give me the
+   click the option to remove like the CPP and ei exempt"): the basic amounts are always used; a tick box removes one
+   (claim code 0, stored as "0"); "Other amount" opens the boxes for a higher TD1 claim (rare). */
+var td1Other=false;
+function td1Kind(v){ v=v==null?"":String(v).trim(); return v===""?"basic":N(v)===0?"none":"other"; }
+function renderTd1(e){ var R=ratesFor(yearOf(today())), y=yearOf(today()), f=td1Kind(e.td1Fed), o=td1Kind(e.td1On), show=td1Other||f==="other"||o==="other";
+  $("ef-td1FedNo").checked=f==="none"; $("ef-td1OnNo").checked=o==="none";
+  ["td1Fed","td1On"].forEach(function(k){ var el=$("ef-"+k); if(document.activeElement!==el) el.value=td1Kind(e[k])==="other"?e[k]:""; el.disabled=td1Kind(e[k])==="none"; });
+  $("ef-td1Fed-l").hidden=$("ef-td1On-l").hidden=$("ef-td1Pad").hidden=!show;
+  var fedT=f==="none"?"<b>none</b> (claim code 0)":f==="other"?"<b>"+m$(e.td1Fed)+"</b> (other amount)":"basic amount <b>"+m$(R.bpaMax)+"</b>",
+      onT=o==="none"?"<b>none</b> (claim code 0)":o==="other"?"<b>"+m$(e.td1On)+"</b> (other amount)":"basic amount <b>"+m$(R.onBpa)+"</b>";
+  $("ef-td1Info").innerHTML="TD1 claims for "+y+": federal "+fedT+" · Ontario "+onT+"."+(show?"":' <button type="button" class="linkbtn" id="ef-td1Open">Other amount…</button>');
+  var b=$("ef-td1Open"); if(b) b.onclick=function(){ td1Other=true; renderTd1(e); $("ef-td1Fed").focus(); };
+}
+["td1Fed","td1On"].forEach(function(k){
+  $("ef-"+k+"No").addEventListener("change",function(){ var e=CO().employees.find(function(x){return x.id===empSel;}); if(!e) return; e[k]=this.checked?"0":""; persist(); renderTd1(e); });
+  $("ef-"+k).addEventListener("input",function(){ var e=CO().employees.find(function(x){return x.id===empSel;}); if(e) renderTd1(e); });
+});
 function renderVac(co,e){
   var v=e.vacPct==null?"":String(e.vacPct).trim(), sel=v===""?"":(v==="4"||v==="6")?v:"custom";
   if($("ef-vacSel").dataset.custom==="1"&&v==="") sel="custom";
@@ -2011,7 +2031,9 @@ function extraCell(id,x,locked){
 function periodList(co){
   var nxt=nextPeriod(co), cal=calendar(co,addDays(today(),200)); if(!cal.length) return {list:[],nxt:null};
   var i=nxt?cal.findIndex(function(p){return p.payDate===nxt.payDate;}):cal.length-1;
-  var list=cal.slice(Math.max(0,i-8),i+4);
+  /* Every pay period of this year is in the list, from January 1 (owner FM, 2026-12-07: "why it is not allowing me
+     to enter the data since jan 01, 2026"); before, only the 8 periods before the next one were listed. */
+  var y0=String(yearOf(today())), list=cal.filter(function(p,j){ return j<i+4&&(j>=i-8||p.payDate.slice(0,4)>=y0); });
   (co.runs||[]).forEach(function(r){ if(!list.some(function(p){return p.payDate===r.payDate;})){ var p=cal.find(function(c){return c.payDate===r.payDate;}); if(p) list.push(p); } });
   list.sort(function(a,b){return a.payDate<b.payDate?-1:1;});
   return {list:list,nxt:nxt};
@@ -3444,7 +3466,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="cff68b8c2f73";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="66867080c9c8";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
