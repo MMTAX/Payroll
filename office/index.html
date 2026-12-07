@@ -1514,11 +1514,14 @@ function calcPay(co,emp,en,per,ytd){
   var credit=cppAnn+eiAnn;
   var taxreg=(Ar<=0?0:r2(annTax(Ar,tcOf(Ar),TCP,credit,deps,R)/P))+N(emp.extraTax);
   var tbon=B<=0?0:(Aw<=BONUS_LIMIT?r2(B*BONUS_FLAT):r2(Math.max(0,annTax(Aw,tcOf(Aw),TCP,credit,deps,R)-annTax(Ao,tcOf(Ao),TCP,credit,deps,R))));
-  var tax=r2(taxreg+tbon);
+  var tax=r2(taxreg+tbon), taxCalc=tax, taxSet=en.taxAmt!=null&&String(en.taxAmt).trim()!=="";
+  /* Income tax typed for this pay replaces the calculated tax, e.g. the employee asked for more tax, or less after an
+     RRSP (owner FM, 2026-12-07: "can we edit the Tax amount in this page"). */
+  if(taxSet) tax=r2(Math.max(0,N(en.taxAmt)));
   var totded=r2(cpp+cpp2+ei+tax+rrsp+union+othded+loanRep), net=r2(gross-totded+loan+reimb);
   var insHrs=r2(reghrs+othrs+holHrs+(sick?sickHrs:0)+othHrs+(vm==="Accrue"&&vacout?N(en.vacHrs):0));
   return {empId:emp.id,name:empName(emp),hourly:hourly,rate:rate,hreq:hreq,reghrs:r2(reghrs),reg:reg,othrs:othrs,ot:ot,holHrs:holHrs,hol:hol,sickHrs:sickHrs,sick:sick,othHrs:othHrs,othpay:othpay,vacPct:vp,vacMode:vm,vacpay:vacpay,vacacc:vacacc,vacout:vacout,vacBal:r2(vacAvail-vacout),vacShort:vacShort,vacAuto:vacAuto,oth:oth,bonus:bonus,tb:tb,
-    rrsp:rrsp,union:union,othded:othded,loan:loan,reimb:reimb,loanRep:loanRep,othdesc:en.dedDesc||"",gross:gross,pi:r2(pi),ie:r2(ie),insHrs:insHrs,cpp:cpp,cpp2:cpp2,ei:ei,tax:tax,totded:totded,net:net,ercpp:cpp,ercpp2:cpp2,erei:r2(ei*R.eiEr),f5b:F5B};
+    rrsp:rrsp,union:union,othded:othded,loan:loan,reimb:reimb,loanRep:loanRep,othdesc:en.dedDesc||"",gross:gross,pi:r2(pi),ie:r2(ie),insHrs:insHrs,cpp:cpp,cpp2:cpp2,ei:ei,tax:tax,taxCalc:taxCalc,taxSet:taxSet,totded:totded,net:net,ercpp:cpp,ercpp2:cpp2,erei:r2(ei*R.eiEr),f5b:F5B};
 }
 function empName(e){ return ((e.first||"")+" "+(e.last||"")).trim()||"(no name)"; }
 /* YTD before a pay: opening balances + paid runs earlier in the same year */
@@ -2019,7 +2022,7 @@ $("ef-del").addEventListener("click",function(){ var co=CO(), e=co.employees.fin
 
 /* ---------- PAY RUN ---------- */
 var RUN_IN=[["hours","Regular hours"]];
-var RUN_X=[["sal","Salary this pay $"],["ot","Overtime hours"],["vacHrs","Vacation hours"],["sickHrs","Sick hours"],["holHrs","Stat holiday hours"],["othHrs","Other hours"],["bonus","Bonus / tips $"],["other","Other earnings $"],["vacOut","Vacation payout $"],["tbx","Taxable benefit (non-cash) $"],["loan","Loan / advance paid $ (not taxed)"],["reimb","Reimbursement / allowance $ (not taxed)"],["loanRep","Loan repayment $"],["ded","One-time deduction $"]];
+var RUN_X=[["sal","Salary this pay $"],["ot","Overtime hours"],["vacHrs","Vacation hours"],["sickHrs","Sick hours"],["holHrs","Stat holiday hours"],["othHrs","Other hours"],["bonus","Bonus / tips $"],["other","Other earnings $"],["vacOut","Vacation payout $"],["tbx","Taxable benefit (non-cash) $"],["loan","Loan / advance paid $ (not taxed)"],["reimb","Reimbursement / allowance $ (not taxed)"],["loanRep","Loan repayment $"],["ded","One-time deduction $"],["taxAmt","Income tax this pay $"]];
 var runAdded={};
 function extraCell(id,x,locked){
   var emp0=(CO()&&CO().employees||[]).find(function(e){ return e.id===id; }), XS=RUN_X.filter(function(c){ return c[0]!=="sal"||(emp0&&emp0.ptype==="Salary"); });
@@ -2063,7 +2066,7 @@ function renderRun(){
     h+='<tr data-emp="'+esc(e.id)+'"'+(x.skip?' class="skipped"':"")+'><td><b>'+esc(empName(e))+'</b><div class="sub">'+esc(e.id)+" · "+(e.ptype==="Salary"?m$(e.rate)+"/yr":m$(e.rate)+"/h")+(x.note?' · <span class="note">'+esc(x.note)+"</span>":"")+'</div></td><td class="num sub">'+usual+"</td>"+
       RUN_IN.map(function(c){ return '<td class="num"><input data-k="'+c[0]+'" value="'+esc(x[c[0]]==null?"":x[c[0]])+'"'+(locked?" disabled":"")+' inputmode="decimal"></td>'; }).join("")+'<td class="xcell">'+extraCell(e.id,x,locked)+"</td>"+
       '<td><input type="checkbox" data-k="skip"'+(x.skip?" checked":"")+(locked?" disabled":"")+'></td>'+
-      (r?'<td class="num">'+money(r.gross)+'</td><td class="num">'+money(r.cpp+r.cpp2)+'</td><td class="num">'+money(r.ei)+'</td><td class="num">'+money(r.tax)+'</td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-stub="'+esc(e.id)+'">Stub</button></td>':'<td colspan="6" class="sub">Not paid this period</td>')+"</tr>";
+      (r?'<td class="num">'+money(r.gross)+'</td><td class="num">'+money(r.cpp+r.cpp2)+'</td><td class="num">'+money(r.ei)+'</td><td class="num">'+money(r.tax)+(r.taxSet?'<div class="sub" title="Income tax typed for this pay">calculated '+money(r.taxCalc)+'</div>':'')+'</td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-stub="'+esc(e.id)+'">Stub</button></td>':'<td colspan="6" class="sub">Not paid this period</td>')+"</tr>";
   });
   var t=calc.tot||{};
   h+='</tbody><tfoot><tr><td colspan="5"><b>Total · '+(t.count||0)+' employee(s)</b></td><td class="num"><b>'+money(t.gross)+'</b></td><td class="num">'+money(N(t.cpp)+N(t.cpp2))+'</td><td class="num">'+money(t.ei)+'</td><td class="num">'+money(t.tax)+'</td><td class="num"><b>'+money(t.net)+"</b></td><td></td></tr></tfoot></table>";
@@ -3466,7 +3469,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="66867080c9c8";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="3929d3778040";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
