@@ -244,6 +244,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
         <button type="button" class="ghost sm" id="run-remind">Prepare reminder email</button>
         <button type="button" class="linkbtn" id="run-sheet" title="Only for a client who cannot use the portal">Excel sheet (backup)</button>
         <button type="button" class="linkbtn" id="run-import">Import Excel (backup)…</button>
+        <button type="button" class="ghost sm" id="run-repeat" title="Use the same hours and amounts for the next pay periods, then approve them all">Same for the next pay periods…</button>
         <div class="actions right">
           <button type="button" class="ghost sm" id="run-unapprove">Undo approval</button>
           <button type="button" class="ghost sm" id="run-reopen" title="Make this finished pay run editable again. The original paystubs are kept in History.">Correct this pay run</button>
@@ -251,6 +252,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <button type="button" class="sm" id="run-gen">Generate paystubs</button>
         </div>
       </div>
+      <div id="run-rep" class="subbox" hidden></div>
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
       <div class="remit" id="run-remit"></div>
@@ -1395,6 +1397,9 @@ function today(){ var t=new Date(); return t.getFullYear()+"-"+p2(t.getMonth()+1
 var MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
 function longDate(s){ var d=pd(s); return d?MONTHS[d.getUTCMonth()]+" "+d.getUTCDate()+", "+d.getUTCFullYear():""; }
 function shortDate(s){ var d=pd(s); return d?MONTHS[d.getUTCMonth()].slice(0,3)+" "+d.getUTCDate():""; }
+/* a pay period with its year (owner FM, 2026-12-07: "put the year in the period as well"):
+   "Jan 1 to Jan 15, 2026", or "Dec 20, 2025 to Jan 2, 2026" across the new year */
+function periodText(a,b,sep){ sep=sep||" to "; var ya=String(a||"").slice(0,4), yb=String(b||"").slice(0,4); return ya===yb?shortDate(a)+sep+shortDate(b)+", "+yb:shortDate(a)+", "+ya+sep+shortDate(b)+", "+yb; }
 function yearOf(s){ var d=pd(s); return d?d.getUTCFullYear():null; }
 function monthOf(s){ var d=pd(s); return d?d.getUTCMonth()+1:null; }
 function clean(s){ return String(s||"").replace(/[\\\/:*?"<>|]/g,"-").trim(); }
@@ -1871,7 +1876,7 @@ function renderDash(){
   $("k-remit-l").textContent="CRA remittances for "+MONTHS[pm-1]+" (due "+shortDate(ds(new Date(Date.UTC(y,m-1,15))))+")";
   $("dash-rows").innerHTML=rows.length?rows.map(function(r){ var co=r.co, per=r.per, late=per&&r.st!=="paid"&&r.dl<now;
     if(r.arch) return '<tr class="archived"><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">Archived '+esc(String(co.archivedAt||"").slice(0,10))+'</div></td><td>'+(FREQ[co.freq]||{}).label+'</td><td class="num">–</td><td colspan="3"><span class="pill idle">Archived</span></td><td></td><td class="act"><button class="ghost sm" data-restore="'+co.id+'">Restore</button> <button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>';
-    return '<tr><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">'+esc(co.contact||"")+(co.contactEmail?" · "+esc(co.contactEmail):"")+'</div></td><td>'+(FREQ[co.freq]||{}).label+'</td><td class="num">'+co.employees.filter(function(e){return e.active!==false;}).length+'</td><td>'+(per?longDate(per.payDate)+'<div class="sub">'+shortDate(per.start)+" to "+shortDate(per.end)+"</div>":'<span class="sub">Set up the pay calendar</span>')+'</td><td'+(late?' class="bad-t"':"")+'>'+(per?longDate(r.dl):"")+'</td><td>'+(per?pill(r.st):pill("setup"))+'</td><td class="num">'+(r.rem.total?m$(r.rem.total):"–")+'</td><td class="act"><button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>'; }).join(""):'<tr><td colspan="8" class="empty">No companies yet. Click <b>Add company</b> to start.</td></tr>';
+    return '<tr><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">'+esc(co.contact||"")+(co.contactEmail?" · "+esc(co.contactEmail):"")+'</div></td><td>'+(FREQ[co.freq]||{}).label+'</td><td class="num">'+co.employees.filter(function(e){return e.active!==false;}).length+'</td><td>'+(per?longDate(per.payDate)+'<div class="sub">'+periodText(per.start,per.end)+"</div>":'<span class="sub">Set up the pay calendar</span>')+'</td><td'+(late?' class="bad-t"':"")+'>'+(per?longDate(r.dl):"")+'</td><td>'+(per?pill(r.st):pill("setup"))+'</td><td class="num">'+(r.rem.total?m$(r.rem.total):"–")+'</td><td class="act"><button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>'; }).join(""):'<tr><td colspan="8" class="empty">No companies yet. Click <b>Add company</b> to start.</td></tr>';
   $("dash-rem-btn").textContent=k.rem?"Prepare "+k.rem+" reminder email"+(k.rem>1?"s":""):"Prepare reminder emails";
 }
 $("dash-showarch").addEventListener("change",renderDash);
@@ -1933,7 +1938,7 @@ function calPreview(){
   if(!co.firstStart||!co.firstPay){ box.innerHTML='<p class="warn">Enter the first pay period start date and its pay date to build the pay calendar.</p>'; return; }
   if(co.firstPay<periodEnd(co.freq,normStart(co.freq,co.firstStart))) { box.innerHTML='<p class="warn">The first pay date is before the first period ends. Check the dates.</p>'; return; }
   var show=cal.filter(function(p){return p.payDate>=addDays(today(),-60);}).slice(0,8);
-  box.innerHTML='<table class="mini"><thead><tr><th>#</th><th>Period</th><th>Pay date</th><th>Client deadline</th></tr></thead><tbody>'+show.map(function(p){return "<tr><td>"+p.no+"</td><td>"+shortDate(p.start)+" to "+shortDate(p.end)+"</td><td>"+longDate(p.payDate)+"</td><td>"+longDate(deadline(co,p))+"</td></tr>";}).join("")+"</tbody></table>";
+  box.innerHTML='<table class="mini"><thead><tr><th>#</th><th>Period</th><th>Pay date</th><th>Client deadline</th></tr></thead><tbody>'+show.map(function(p){return "<tr><td>"+p.no+"</td><td>"+periodText(p.start,p.end)+"</td><td>"+longDate(p.payDate)+"</td><td>"+longDate(deadline(co,p))+"</td></tr>";}).join("")+"</tbody></table>";
 }
 function archiveCo(co){ co.archived=true; co.archivedAt=new Date().toISOString(); co.portalOff=false; persistNow(); if(typeof portalPushArchive==="function") portalPushArchive().catch(function(){}); }
 function restoreCo(co){ if(!co) return; delete co.archived; delete co.archivedAt; delete co.portalOff; persistNow(); render(); msg((co.name||"Company")+" restored. Click Check now so the client can use the portal again.","ok"); }
@@ -2047,7 +2052,7 @@ function renderRun(){
   if(!pl.list.length){ $("run-body").innerHTML='<p class="warn">Set up the pay calendar on the <b>Setup</b> tab first (frequency, first period start and first pay date).</p>'; $("run-sel").innerHTML=""; $("run-acts").hidden=true; return; }
   $("run-acts").hidden=false;
   var per=curPer(co); view.per=per.payDate;
-  $("run-sel").innerHTML=pl.list.map(function(p){ var st=statusOf(co,p); return '<option value="'+p.payDate+'"'+(p.payDate===per.payDate?" selected":"")+">#"+p.no+" · paid "+longDate(p.payDate)+" ("+shortDate(p.start)+"–"+shortDate(p.end)+") · "+STATUS[st][0]+(pl.nxt&&p.payDate===pl.nxt.payDate?" · next":"")+"</option>"; }).join("");
+  $("run-sel").innerHTML=pl.list.map(function(p){ var st=statusOf(co,p); return '<option value="'+p.payDate+'"'+(p.payDate===per.payDate?" selected":"")+">#"+p.no+" · paid "+longDate(p.payDate)+" ("+periodText(p.start,p.end,"–")+") · "+STATUS[st][0]+(pl.nxt&&p.payDate===pl.nxt.payDate?" · next":"")+"</option>"; }).join("");
   var run=runFor(co,per), st=statusOf(co,per), locked=run&&(run.status==="approved"||run.status==="paid");
   $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">Client deadline '+longDate(deadline(co,per))+" · CRA due "+longDate(dueDate(co,per.payDate))+"</span>";
   if(!RATES[yearOf(per.payDate)]) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates. Get the updated Payroll Centre before approving.</div>';
@@ -2056,6 +2061,7 @@ function renderRun(){
   $("run-gen").textContent=run&&run.correcting?"Generate corrected paystubs":"Generate paystubs";
   $("run-outs").hidden=!(run&&run.status==="paid");
   $("run-import").disabled=!!locked;
+  $("run-repeat").hidden=!!(run&&run.correcting); if(repOpen&&repOpen!==co.id+"|"+per.payDate) closeRepeat();
   var calc=run&&run.status==="paid"&&run.results?{rows:co.employees.filter(function(e){return run.results[e.id];}).map(function(e){return Object.assign({},run.results[e.id]);}),tot:run.tot}:runCalc(co,run||{payDate:per.payDate,start:per.start,end:per.end,no:per.no,entries:{}});
   var en=run?run.entries:{};
   var emps=co.employees.filter(function(e){ return (run&&run.status==="paid")?run.results[e.id]:(isPayable(e,per)||en[e.id]); });
@@ -2157,6 +2163,61 @@ $("run-gen").addEventListener("click",busy($("run-gen"),async function(){
   await prepareEmails(co,run);
   msg(autoMail()?"Pay run finished: paystubs are being emailed (within a minute) and are in the client's portal. Records saved.":"Pay run finished: paystubs and email drafts saved to Downloads, records saved.","ok");
 }));
+/* ---- Same for the next pay periods (owner FM, 2026-12-07: "if i want the next period to be the same, can i choose
+   multiple period, edited and approved it all"; chose "Copy, then approve all"). The hours and amounts of the pay run
+   on screen are copied to the next periods; they are approved and finished one after another in date order, so each
+   one's year-to-date (CPP, EI and tax maximums) includes the ones before it. ---- */
+var repOpen=null;
+function closeRepeat(){ repOpen=null; $("run-rep").hidden=true; $("run-rep").innerHTML=""; }
+function copyEntries(en){ var out={}; Object.keys(en||{}).forEach(function(id){ var x=Object.assign({},en[id]); delete x.note; out[id]=x; }); return out; }
+/* this pay run (when not finished) + the next periods that can be repeated, stopping at the first one that cannot */
+function repeatPeriods(co,per){ var cal=calendar(co,addDays(per.payDate,400)), i=cal.findIndex(function(p){ return p.payDate===per.payDate; }), out=[], stop="";
+  if(i<0) return {list:out,stop:stop};
+  for(var j=i;j<cal.length&&out.length<13;j++){ var p=cal[j], run=runFor(co,p), st=run?run.status:"open";
+    if(j===i){ if(st==="paid") continue; if(st==="approved"){ stop="This pay run is approved: finish it first (Generate paystubs)."; break; } out.push(p); continue; }
+    if(!RATES[yearOf(p.payDate)]){ stop="Stops before "+longDate(p.payDate)+": the CRA rates for "+yearOf(p.payDate)+" are not loaded yet."; break; }
+    if(st==="approved"||st==="paid"){ stop="Stops before "+longDate(p.payDate)+": that pay is already approved."; break; }
+    if(run&&run.submission){ stop="Stops before "+longDate(p.payDate)+": the client already sent hours for it."; break; }
+    out.push(p); }
+  return {list:out,stop:stop}; }
+function renderRepeat(){ var co=CO(), per=curPer(co), src=runFor(co,per)||{entries:{}}, rp=repeatPeriods(co,per), cur=rp.list[0]&&rp.list[0].payDate===per.payDate;
+  var nextN=rp.list.length-(cur?1:0), sel=Math.min(N($("run-rep").dataset.n)||Math.min(nextN,1),nextN);
+  var h='<div class="phead" style="margin-bottom:6px"><strong>Same as this pay for the next pay periods</strong><button type="button" class="x right" data-repclose="1" title="Close">×</button></div>';
+  if(!nextN){ h+='<p class="sub" style="margin:0">No next pay period can be repeated. '+esc(rp.stop)+"</p>"; $("run-rep").innerHTML=h; return; }
+  h+='<div class="actions" style="margin-bottom:8px"><label class="chk">'+(cur?"This pay and the next":"The next")+' <select id="rep-n">'+rp.list.slice(cur?1:0).map(function(p,k){ return '<option value="'+(k+1)+'"'+(k+1===sel?" selected":"")+">"+(k+1)+"</option>"; }).join("")+'</select> pay period(s)</label>'+(rp.stop?'<span class="sub">'+esc(rp.stop)+"</span>":"")+"</div>";
+  var todo=rp.list.slice(0,(cur?1:0)+sel), en=copyEntries(src.entries);
+  h+='<div class="tbl"><table class="mini"><thead><tr><th>Pay date</th><th>Period</th><th class="num">Employees</th><th class="num">Gross</th><th class="num">Net (about)</th><th></th></tr></thead><tbody>'+todo.map(function(p){
+    var c=runCalc(co,{payDate:p.payDate,start:p.start,end:p.end,no:p.no,entries:p.payDate===per.payDate?(src.entries||{}):en});
+    return "<tr><td>"+longDate(p.payDate)+"</td><td>"+periodText(p.start,p.end,"–")+'</td><td class="num">'+c.rows.length+'</td><td class="num">'+money(c.tot.gross)+'</td><td class="num">'+money(c.tot.net)+"</td><td>"+(p.payDate===per.payDate?'<span class="sub">this pay</span>':"")+"</td></tr>"; }).join("")+"</tbody></table></div>";
+  h+='<div class="actions" style="margin-top:10px"><button type="button" class="sm" id="rep-go">Approve and generate '+todo.length+' pay run(s)</button><span class="sub">Same hours and amounts as this pay for every employee. Each pay run gets its own paystubs'+(autoMail()?", emailed automatically":" and email drafts")+'. Net pay is worked out exactly in date order.</span></div>';
+  $("run-rep").innerHTML=h; }
+$("run-repeat").addEventListener("click",function(){ var co=CO(), per=curPer(co), k=co.id+"|"+per.payDate; if(repOpen===k){ closeRepeat(); return; } repOpen=k; $("run-rep").dataset.n=""; $("run-rep").hidden=false; renderRepeat(); });
+$("run-rep").addEventListener("change",function(ev){ if(ev.target.id==="rep-n"){ $("run-rep").dataset.n=ev.target.value; renderRepeat(); } });
+var repBusy=false;
+$("run-rep").addEventListener("click",async function(ev){
+  if(ev.target.closest("[data-repclose]")){ closeRepeat(); return; }
+  if(!ev.target.closest("#rep-go")||repBusy) return;
+  repBusy=true; try{
+  var co=CO(), per=curPer(co), src=runFor(co,per)||ensureRun(co,per), rp=repeatPeriods(co,per), cur=rp.list[0]&&rp.list[0].payDate===per.payDate;
+  var todo=rp.list.slice(0,(cur?1:0)+(N($("run-rep").dataset.n)||1)), en=copyEntries(src.entries);
+  if(!todo.length) return;
+  var probs=co.employees.filter(function(e){ return isPayable(e,todo[0])&&empMissing(e).length; });
+  if(!confirm("Approve and finish "+todo.length+" pay run(s) for "+(co.name||"this company")+", from "+longDate(todo[0].payDate)+" to "+longDate(todo[todo.length-1].payDate)+"?\n\nEvery employee gets the same hours and amounts as this pay. Paystubs are made for each pay run"+(autoMail()?" and emailed automatically.":", with email drafts saved to Downloads.")+(probs.length?"\n\n"+probs.length+" employee(s) have missing setup details (see Employees).":""))) return;
+  closeRepeat(); var done=0, label=longDate(per.payDate);
+  for(var k=0;k<todo.length;k++){ var p=todo[k];
+    view.per=p.payDate; render(); var run=ensureRun(co,p);
+    if(p.payDate!==per.payDate){ run.entries=copyEntries(en); run.log.push({at:new Date().toISOString(),what:"Same hours and amounts as the pay of "+label}); }
+    if(!runCalc(co,run).rows.length){ msg("Stopped at "+longDate(p.payDate)+": nobody is being paid in that period.",""); break; }
+    run.status="approved"; run.approvedAt=new Date().toISOString(); run.log.push({at:run.approvedAt,what:"Approved (several pay runs at once)"}); persist(); renderRun();
+    msg("Pay run "+(k+1)+" of "+todo.length+" ("+longDate(p.payDate)+"): creating the paystubs…","");
+    $("run-gen").click();
+    for(var w=0;w<900&&!(run.status==="paid"&&!$("run-gen").disabled);w++) await sleep(200);
+    if(run.status!=="paid"){ alert("The pay of "+longDate(p.payDate)+" was approved but its paystubs were not finished. Open it and click Generate paystubs."); break; }
+    done++; await sleep(900); /* lets the portal and PD7A steps of this pay run start before the next one */
+  }
+  render(); msg(done+" pay run(s) approved and finished.","ok");
+  }catch(e){ console.error(e); alert(e&&e.message||e); } finally{ repBusy=false; }
+});
 $("run-zip").addEventListener("click",busy($("run-zip"),async function(){ var co=CO(); await downloadStubsZip(co,runFor(co,curPer(co))); }));
 $("run-mail").addEventListener("click",busy($("run-mail"),async function(){ var co=CO(); await prepareEmails(co,runFor(co,curPer(co))); }));
 $("run-reg").addEventListener("click",function(){ var co=CO(), run=runFor(co,curPer(co)); save(registerWorkbook(co,[run]),clean(co.name)+" - Payroll register "+run.payDate+".xlsx"); });
@@ -2340,7 +2401,7 @@ function renderHist(){
   $("hist-rows").innerHTML=runs.length?runs.map(function(r){ var t=r.tot||{}, vs=r.versions||[];
     var tag=r.correcting?' <span class="pill warn">Being corrected</span>':(vs.length?' <span class="pill info">Corrected</span>':"");
     var vl=vs.map(function(v,i){ return '<div class="sub">'+(i?"Version "+(i+1):"Original")+" issued "+esc(longDate(String(v.paidAt||v.at).slice(0,10)))+" · net "+money((v.tot||{}).net)+" · changed "+esc(new Date(v.at).toLocaleDateString("en-CA"))+(v.reason?": "+esc(v.reason):"")+' · <button class="linkbtn" data-hver="'+r.payDate+"|"+i+'">'+(i?"Version "+(i+1)+" stubs":"Original stubs")+"</button></div>"; }).join("");
-    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+shortDate(r.start)+" to "+shortDate(r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
+    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
 }
 $("hist-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("button"); if(!b) return; var co=CO();
   if(b.dataset.hver){ var pp=b.dataset.hver.split("|"), rr=(co.runs||[]).find(function(r){return r.payDate===pp[0];}), v=rr.versions[+pp[1]];
@@ -3469,7 +3530,7 @@ setTimeout(msReturn,600);
 
 })();
 </script>
-<script>window.__BUILD="3929d3778040";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="a7e7f616c38f";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
