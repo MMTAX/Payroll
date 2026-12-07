@@ -337,7 +337,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div class="phead"><strong>T4 slips and T4 Summary</strong><select id="ye-year" aria-label="Year"></select><button type="button" class="ghost sm right" id="t4-xls">T4 data (Excel)</button></div>
       <div class="tbl"><table><thead><tr><th>Employee</th><th class="num">14 Income</th><th class="num">16 CPP</th><th class="num">16A CPP2</th><th class="num">18 EI</th><th class="num">22 Tax</th><th class="num">24 EI earnings</th><th class="num">26 CPP earnings</th><th class="num">44 Union</th><th class="num">40 Benefits</th></tr></thead><tbody id="t4-rows"></tbody></table></div>
       <div class="kv" id="t4-sum" style="margin-top:10px"></div>
-      <div class="phead" style="margin-top:22px"><strong>Record of Employment (ROE) data</strong><select id="roe-emp"></select><button type="button" class="ghost sm right" id="roe-xls">ROE data (Excel)</button></div>
+      <div class="phead" style="margin-top:22px"><strong>Record of Employment (ROE) data</strong><select id="roe-emp"></select><div class="actions right"><button type="button" class="sm" id="roe-pdf">ROE (PDF)</button><button type="button" class="ghost sm" id="roe-xls">ROE data (Excel)</button></div></div>
       <div id="roe-body"></div>
       <p class="foot" style="margin-top:8px">Use these figures to file on CRA's T4 web forms or ROE Web. Insurable hours and earnings use the last 53 weeks of pay periods (53 weekly, 27 bi-weekly, 25 semi-monthly, 13 monthly).</p>
     </div>
@@ -2792,28 +2792,112 @@ function renderYE(){
 }
 $("ye-year").addEventListener("change",renderYE);
 $("t4-xls").addEventListener("click",function(){ var co=CO(), y=N($("ye-year").value); save(XL.book([t4Sheet(co,y)]),clean(co.name)+" - T4 data "+y+".xlsx"); });
-var ROE_N={weekly:53,biweekly:27,semimonthly:25,monthly:13};
+/* ===================== RECORD OF EMPLOYMENT =====================
+   owner FM, 2026-12-07: "i want to print as pdf the ROE, and to show all information required for the ROE".
+   Counts follow Service Canada's ROE guide: Block 15A total insurable hours over the last 53 weeks of pay periods,
+   Block 15C insurable earnings for the last 27 weeks of pay periods, counted back from the final pay period
+   (PP1), with 0 for periods without earnings. Vacation pay paid because of separation goes in 17A, not in 15A/15C. */
+var ROE_A={weekly:53,biweekly:27,semimonthly:25,monthly:13}, ROE_C={weekly:27,biweekly:14,semimonthly:13,monthly:7};
+var ROE_REASONS=[["A","Shortage of work / end of contract or season"],["B","Strike or lockout"],["D","Illness or injury"],["E","Quit"],["F","Maternity"],["G","Retirement"],["H","Work-Sharing"],["J","Apprentice training"],["K","Other"],["M","Dismissal or suspension"],["N","Leave of absence"],["P","Parental"],["Z","Compassionate care / family caregiver"]];
 function roeData(co,e){
-  var runs=(co.runs||[]).filter(function(r){return r.status==="paid"&&r.results&&r.results[e.id];}).sort(function(a,b){return a.payDate<b.payDate?1:-1;});
-  var n=ROE_N[co.freq], last=runs.slice(0,n), hours=0, earn=0;
-  last.forEach(function(r){ hours+=N(r.results[e.id].insHrs); earn+=N(r.results[e.id].ie); });
-  var fin=runs[0];
-  return {runs:last,n:n,hours:r2(hours),earn:r2(earn),first:e.hire,lastDay:e.endDate||(fin?fin.results[e.id]&&fin.end:""),finalEnd:fin?fin.end:"",vac:fin?N(fin.results[e.id].vacout):0};
+  var R=e.roe||{}, runs=(co.runs||[]).filter(function(r){return r.status==="paid"&&r.results&&r.results[e.id];}).sort(function(a,b){return a.payDate<b.payDate?1:-1;});
+  var lastRun=runs[0], lastDay=e.endDate||(lastRun?lastRun.end:"");
+  var out={runs:runs,first:e.hire||"",lastDay:lastDay,finalEnd:"",nA:ROE_A[co.freq]||27,nC:ROE_C[co.freq]||14,periods:[],hours:0,earn:0,earnC:0,vac:0,vacCalc:0};
+  if(!lastDay) return out;
+  var cal=calendar(co,addDays(lastDay,62)), k=-1;
+  for(var i=0;i<cal.length;i++){ if(cal[i].start<=lastDay&&cal[i].end>=lastDay){ k=i; break; } }
+  if(k<0) return out;
+  out.finalEnd=cal[k].end;
+  var byPer={}; runs.forEach(function(r){ var key=r.start+"|"+r.end; if(!byPer[key]) byPer[key]=r; });
+  /* periods before this company's first finished pay run in Payroll Centre have no record here (maybe another payroll system) */
+  var firstRun=(co.runs||[]).filter(function(r){ return r.status==="paid"; }).map(function(r){ return r.start; }).sort()[0]||"9999";
+  var fin=byPer[cal[k].start+"|"+cal[k].end], finX=fin&&fin.results[e.id];
+  out.vacCalc=finX?N(finX.vacout):0; out.vac=R.vac17a!=null&&R.vac17a!==""?N(R.vac17a):out.vacCalc;
+  for(var j=k;j>=0&&out.periods.length<out.nA;j--){ var p=cal[j]; if(e.hire&&p.end<e.hire) break;
+    var r=byPer[p.start+"|"+p.end], x=r&&r.results[e.id], h=x?N(x.insHrs):0, ie=x?N(x.ie):0;
+    if(j===k&&x){ ie=r2(ie-N(x.vacout)); var en=(r.entries||{})[e.id]||{}; if(N(x.vacout)&&x.vacMode==="Accrue") h=r2(h-N(en.vacHrs)); }
+    out.periods.push({no:out.periods.length+1,start:p.start,end:p.end,hrs:r2(Math.max(0,h)),ie:r2(Math.max(0,ie)),paid:!!x,pre:!x&&p.start<firstRun}); }
+  out.pre=out.periods.filter(function(p){ return p.pre; }).length; out.firstRun=firstRun;
+  out.hours=r2(out.periods.reduce(function(s,p){ return s+p.hrs; },0)); out.earn=r2(out.periods.reduce(function(s,p){ return s+p.ie; },0));
+  out.pc=out.periods.slice(0,out.nC); out.earnC=r2(out.pc.reduce(function(s,p){ return s+p.ie; },0));
+  return out;
 }
+function roeReasonText(c){ var r=ROE_REASONS.find(function(x){ return x[0]===c; }); return r?r[0]+" – "+r[1]:""; }
+function roeRecallText(R){ return R.recall==="Y"?(R.recallDate?longDate(R.recallDate):"(date)"):R.recall==="N"?"Not returning":"Unknown"; }
+function roeVal(co,e){ var R=e.roe||{}; return {occ:R.occ!=null?R.occ:(e.position||""),contact:R.contact!=null?R.contact:(co.contact||""),cphone:R.cphone!=null?R.cphone:(co.phone||""),
+  issuer:R.issuer!=null?R.issuer:(S("firm")||""),iphone:R.iphone!=null?R.iphone:"",lang:R.lang||"E"}; }
 function renderROE(){
   var co=CO(), id=$("roe-emp").value, e=co.employees.find(function(x){return x.id===id;}), box=$("roe-body");
-  if(!e){ box.innerHTML=""; $("roe-xls").disabled=true; return; } $("roe-xls").disabled=false;
-  var d=roeData(co,e);
-  box.innerHTML='<div class="kv"><div><span>Block 10 First day worked</span><b>'+(d.first||"–")+'</b></div><div><span>Block 11 Last day for which paid</span><b>'+(d.lastDay||"–")+'</b></div><div><span>Block 12 Final pay period ending</span><b>'+(d.finalEnd||"–")+'</b></div><div><span>Block 6 Pay period type</span><b>'+FREQ[co.freq].label+'</b></div><div><span>Block 15A Total insurable hours ('+d.runs.length+" of last "+d.n+' periods)</span><b>'+hrs(d.hours)+'</b></div><div><span>Block 15B Total insurable earnings</span><b>'+m$(d.earn)+'</b></div><div><span>Block 17A Vacation pay in final pay</span><b>'+m$(d.vac)+"</b></div></div>"+
-    (d.runs.length?'<table class="mini" style="margin-top:8px"><thead><tr><th>PP</th><th>Period ending</th><th class="num">Insurable hours</th><th class="num">Insurable earnings (15C)</th></tr></thead><tbody>'+d.runs.map(function(r,i){return "<tr><td>"+(i+1)+"</td><td>"+r.end+'</td><td class="num">'+hrs(r.results[e.id].insHrs)+'</td><td class="num">'+money(r.results[e.id].ie)+"</td></tr>";}).join("")+"</tbody></table>":'<p class="sub">No pay history for this employee.</p>')+
-    (e.endDate?"":'<p class="warn">No last day worked is set for this employee: enter it on the Employees tab when they leave.</p>');
+  if(!e){ box.innerHTML=""; $("roe-xls").disabled=true; $("roe-pdf").disabled=true; return; } $("roe-xls").disabled=false; $("roe-pdf").disabled=false;
+  var R=e.roe||{}, V=roeVal(co,e), inp=function(k,lab,v,type,ph){ return '<label>'+lab+'<input data-roe="'+k+'"'+(type?' type="'+type+'"':"")+' value="'+esc(v==null?"":v)+'"'+(ph?' placeholder="'+esc(ph)+'"':"")+"></label>"; };
+  box.innerHTML='<div id="roe-calc"></div>'+
+    '<fieldset class="fset" style="margin-top:12px"><legend>Details to fill in (saved with the employee)</legend><div class="g3">'+
+    inp("amend","Block 2 · Serial no. of the ROE amended or replaced (only for a correction)",R.amend)+
+    inp("occ","Block 13 · Occupation",V.occ)+
+    '<label>Block 14 · Expected date of recall<select data-roe="recall"><option value="U"'+((R.recall||"U")==="U"?" selected":"")+'>Unknown</option><option value="N"'+(R.recall==="N"?" selected":"")+'>Not returning</option><option value="Y"'+(R.recall==="Y"?" selected":"")+'>Returning on a date</option></select></label>'+
+    (R.recall==="Y"?inp("recallDate","Recall date",R.recallDate,"date"):"")+
+    '<label>Block 16 · Reason for issuing this ROE<select data-roe="reason"><option value="">Choose the reason…</option>'+ROE_REASONS.map(function(r){ return '<option value="'+r[0]+'"'+(R.reason===r[0]?" selected":"")+">"+r[0]+" – "+esc(r[1])+"</option>"; }).join("")+"</select></label>"+
+    inp("contact","Block 16 · For more information, contact",V.contact)+inp("cphone","Contact's telephone",V.cphone)+
+    inp("vac17a","Block 17A · Vacation pay paid because of separation ($)",R.vac17a,"","blank = from the final pay")+
+    inp("hol17bDate","Block 17B · Statutory holiday after the last day (date)",R.hol17bDate,"date")+inp("hol17bAmt","Block 17B · Holiday pay ($)",R.hol17bAmt)+
+    inp("oth17cDesc","Block 17C · Other monies (code / type, e.g. retiring allowance)",R.oth17cDesc)+inp("oth17cAmt","Block 17C · Amount ($)",R.oth17cAmt)+
+    inp("b19","Block 19 · Paid sick, maternity or parental leave, or wage-loss payments after the last day",R.b19,"","start date, amount, per day/week")+
+    '<label>Block 20 · Communication preferred in<select data-roe="lang"><option value="E"'+(V.lang==="E"?" selected":"")+'>English</option><option value="F"'+(V.lang==="F"?" selected":"")+'>French</option></select></label>'+
+    inp("issuer","Block 22 · Issuer (name)",V.issuer)+inp("iphone","Issuer's telephone",V.iphone)+
+    '<label style="grid-column:1/-1">Block 18 · Comments<input data-roe="comments" value="'+esc(R.comments||"")+'"></label></div></fieldset><div id="roe-15c"></div>';
+  roeCalcPaint(co,e);
 }
+function roeCalcPaint(co,e){ var d=roeData(co,e), R=e.roe||{}, miss=[];
+  if(!e.sin) miss.push("SIN (Employees tab)"); if(!e.hire) miss.push("first day worked / hire date (Employees tab)"); if(!e.endDate) miss.push("last day worked (Employees tab)"); if(!R.reason) miss.push("reason (Block 16)"); if(!co.bn) miss.push("CRA payroll account (Setup tab)");
+  var preNote=d.pre?'<p class="warn" style="margin:0 0 8px">'+d.pre+' pay period(s) are before '+esc(longDate(d.firstRun))+', when this company\'s payroll started in Payroll Centre ("no record" below). If the employee was paid then, take those amounts from the old payroll records and add them in ROE Web.</p>':"";
+  $("roe-calc").innerHTML=preNote+(miss.length?'<p class="warn" style="margin:0 0 8px">Still missing for this ROE: '+esc(miss.join(", "))+".</p>":"")+'<div class="kv">'+
+    [["Block 5 · CRA business number",co.bn||"–"],["Block 6 · Pay period type",FREQ[co.freq].label],["Block 8 · SIN",e.sin?"On file":"Missing"],["Block 10 · First day worked",d.first?longDate(d.first):"–"],["Block 11 · Last day for which paid",d.lastDay?longDate(d.lastDay):"–"],["Block 12 · Final pay period ending",d.finalEnd?longDate(d.finalEnd):"–"],
+     ["Block 15A · Total insurable hours ("+d.periods.length+" of "+d.nA+" pay periods)",hrs(d.hours)],["Block 15C · Insurable earnings ("+(d.pc?d.pc.length:0)+" of "+d.nC+" pay periods)",m$(d.earnC||0)],["Block 17A · Vacation pay because of separation",m$(d.vac)]].map(function(p){ return "<div><span>"+p[0]+"</span><b>"+esc(p[1])+"</b></div>"; }).join("")+"</div>";
+  $("roe-15c").innerHTML=d.pc&&d.pc.length?'<table class="mini" style="margin-top:10px"><thead><tr><th>Block 15C · PP</th><th>Pay period</th><th class="num">Insurable earnings</th><th class="num">Insurable hours (15A)</th></tr></thead><tbody>'+d.periods.map(function(p,i){ return "<tr"+(i>=d.nC?' class="sub"':"")+"><td>"+(i<d.nC?p.no:"(15A only)")+"</td><td>"+periodText(p.start,p.end,"–")+(p.pre?' <span class="sub">no record</span>':p.paid?"":' <span class="sub">no pay</span>')+'</td><td class="num">'+(i<d.nC?(p.pre?"–":money(p.ie)):"")+'</td><td class="num">'+hrs(p.hrs)+"</td></tr>"; }).join("")+"</tbody></table>":'<p class="sub">No pay periods to report yet: set the hire date and last day worked on the Employees tab.</p>';
+}
+$("roe-body").addEventListener("input",function(ev){ var t=ev.target, k=t.dataset&&t.dataset.roe; if(!k) return; var co=CO(), e=co.employees.find(function(x){return x.id===$("roe-emp").value;}); if(!e) return;
+  e.roe=Object.assign({},e.roe||{}); e.roe[k]=t.value; persist(); if(k==="recall") renderROE(); else roeCalcPaint(co,e); });
+$("roe-body").addEventListener("change",function(ev){ if(ev.target.dataset&&ev.target.dataset.roe==="recall") renderROE(); });
 $("roe-emp").addEventListener("change",renderROE);
-$("roe-xls").addEventListener("click",function(){ var co=CO(), e=co.employees.find(function(x){return x.id===$("roe-emp").value;}); if(!e) return; var d=roeData(co,e);
-  var sh={name:"ROE data",widths:[34,20,18,22],rows:[[{v:"Record of Employment data: "+empName(e),s:4}],[co.name+(co.bn?" · RP "+co.bn:"")],[],
-    ["Employee",empName(e)],["SIN",e.sin||"(missing)"],["Address",[e.addr1,e.addr2].filter(Boolean).join(", ")],["Block 6 Pay period type",FREQ[co.freq].label],["Block 10 First day worked",d.first||""],["Block 11 Last day for which paid",d.lastDay||""],["Block 12 Final pay period ending date",d.finalEnd||""],["Block 15A Total insurable hours",{v:d.hours,s:6}],["Block 15B Total insurable earnings",{v:d.earn,s:2}],["Block 17A Vacation pay",{v:d.vac,s:2}],[],
-    [{v:"Pay period",s:5},{v:"Period ending",s:5},{v:"Insurable hours",s:5},{v:"Insurable earnings (Block 15C)",s:5}]].concat(d.runs.map(function(r,i){return [i+1,r.end,{v:N(r.results[e.id].insHrs),s:6},{v:N(r.results[e.id].ie),s:2}];}))};
-  save(XL.book([sh]),clean(empName(e))+" - ROE data.xlsx"); });
+function roeFile(e,ext){ return clean("ROE - "+empName(e)+" - "+(e.endDate||today()))+"."+ext; }
+$("roe-xls").addEventListener("click",function(){ var co=CO(), e=co.employees.find(function(x){return x.id===$("roe-emp").value;}); if(!e) return; var d=roeData(co,e), R=e.roe||{}, V=roeVal(co,e);
+  var rows=[[{v:"Record of Employment (ROE) data: "+empName(e),s:4}],["Enter these in ROE Web (or on the Service Canada ROE form)."],[]];
+  roeBlocks(co,e,d,R,V).forEach(function(b){ rows.push([b[0],b[1]]); });
+  rows.push([],[{v:"Block 15C · PP",s:5},{v:"Pay period start",s:5},{v:"Pay period end",s:5},{v:"Insurable earnings",s:5},{v:"Insurable hours",s:5}]);
+  d.periods.forEach(function(p,i){ rows.push([i<d.nC?p.no:"(15A only)",p.start,p.end,p.pre?"no record":i<d.nC?{v:p.ie,s:2}:"",p.pre?"no record":{v:p.hrs,s:6}]); });
+  save(XL.book([{name:"ROE",widths:[44,40,14,16,14],rows:rows}]),roeFile(e,"xlsx")); });
+function roeBlocks(co,e,d,R,V){ return [
+  ["Block 1 · Serial number","Given by ROE Web when submitted"],["Block 2 · Serial no. of ROE amended or replaced",R.amend||""],["Block 3 · Employer's payroll reference no.",e.id],
+  ["Block 4 · Employer's name and address",[co.name,co.addr1,co.addr2].filter(Boolean).join(", ")],["Block 5 · CRA business number",co.bn||""],["Block 6 · Pay period type",FREQ[co.freq].label],
+  ["Block 7 · Employer's postal code",(String(co.addr2||"").match(/[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d/)||[""])[0].toUpperCase()],["Block 8 · Social insurance number",e.sin||"(missing)"],
+  ["Block 9 · Employee's name and address",[empName(e),e.addr1,e.addr2].filter(Boolean).join(", ")],["Block 10 · First day worked",d.first?longDate(d.first):""],["Block 11 · Last day for which paid",d.lastDay?longDate(d.lastDay):""],
+  ["Block 12 · Final pay period ending date",d.finalEnd?longDate(d.finalEnd):""],["Block 13 · Occupation",V.occ],["Block 14 · Expected date of recall",roeRecallText(R)],
+  ["Block 15A · Total insurable hours ("+d.periods.length+" of "+d.nA+" pay periods)",hrs(d.hours)],["Block 15C · Total of insurable earnings below ("+(d.pc?d.pc.length:0)+" of "+d.nC+" pay periods)",money(d.earnC||0)],
+  ["Block 16 · Reason for issuing",roeReasonText(R.reason)||"(choose)"],["Block 16 · Contact / telephone",[V.contact,V.cphone].filter(Boolean).join(" · ")],
+  ["Block 17A · Vacation pay because of separation",money(d.vac)],["Block 17B · Statutory holiday pay after the last day",R.hol17bDate||R.hol17bAmt?[R.hol17bDate?longDate(R.hol17bDate):"",R.hol17bAmt?money(N(R.hol17bAmt)):""].filter(Boolean).join(" · "):"None"],
+  ["Block 17C · Other monies",R.oth17cDesc||R.oth17cAmt?[R.oth17cDesc||"",R.oth17cAmt?money(N(R.oth17cAmt)):""].filter(Boolean).join(" · "):"None"],["Block 18 · Comments",R.comments||""],
+  ["Block 19 · Paid leave or wage-loss payments",R.b19||"None"],["Block 20 · Communication preferred in",V.lang==="F"?"French":"English"],["Block 22 · Issuer / telephone",[V.issuer,V.iphone].filter(Boolean).join(" · ")]]; }
+async function roePdf(co,e){
+  var d=roeData(co,e), R=e.roe||{}, V=roeVal(co,e), jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), L=40, Rt=572, y;
+  function f(st,sz,g){ doc.setFont("Carlito",st); doc.setFontSize(sz); var c=g==null?20:g; doc.setTextColor(c,c,c); }
+  f("bold",15); doc.text("Record of Employment (ROE)",L,52); f("normal",9,90); doc.text("Data for ROE Web · "+empName(e)+" · prepared "+longDate(today()),L,66);
+  f("bold",10); doc.text(co.name||"",Rt,52,{align:"right"}); f("normal",9,90); [co.addr1,co.addr2].filter(Boolean).forEach(function(l,i){ doc.text(l,Rt,66+i*11,{align:"right"}); });
+  y=92; var bl=roeBlocks(co,e,d,R,V), colW=(Rt-L-10)/2;
+  var col=0, isWide=function(t){ return /Block (4|9|18) |Block 16 · Reason|Block 15C/.test(t); };
+  function box(x,w,b){ doc.setDrawColor(200,205,201); doc.setLineWidth(.6); doc.rect(x,y,w,28); f("normal",7.5,100); doc.text(b[0],x+5,y+9); f("bold",9.5); doc.text(fit(doc,String(b[1]||"–"),w-10),x+5,y+22); }
+  bl.forEach(function(b){ if(isWide(b[0])){ if(col===1){ y+=32; col=0; } box(L,Rt-L,b); y+=32; return; }
+    box(col===0?L:L+colW+10,colW,b); if(col===1){ y+=32; col=0; } else col=1; });
+  if(col===1) y+=32;
+  y+=8; f("bold",10.5); doc.text("Block 15C · Insurable earnings by pay period (PP1 = final pay period)",L,y); y+=8;
+  var pc=d.pc||[], per=Math.ceil(pc.length/2)||1, cw=(Rt-L-10)/2;
+  [0,1].forEach(function(c){ var x=L+c*(cw+10), yy=y; doc.setFillColor(236,239,236); doc.rect(x,yy,cw,16,"F"); f("bold",8.5); doc.text("PP",x+5,yy+11); doc.text("Pay period",x+30,yy+11); doc.text("Earnings",x+cw-5,yy+11,{align:"right"}); yy+=16;
+    pc.slice(c*per,(c+1)*per).forEach(function(p){ f("normal",8.5); doc.text(String(p.no),x+5,yy+11); doc.text(periodText(p.start,p.end,"–"),x+30,yy+11); doc.text(p.pre?"no record":money(p.ie),x+cw-5,yy+11,{align:"right"}); doc.setDrawColor(225,229,226); doc.line(x,yy+15,x+cw,yy+15); yy+=15; }); });
+  y+=16+per*15+16;
+  f("normal",8,110); var notes=["Block 15A counts the insurable hours of the last "+d.nA+" pay periods; Block 15C lists the last "+d.nC+" pay periods back from the final one (0 when nothing was earned).","Vacation pay paid because of separation is shown in 17A and left out of 15A and 15C."].concat(d.pre?["\"No record\": pay periods before "+longDate(d.firstRun)+", when this company's payroll started in Payroll Centre. Take any earnings for them from the old payroll records."]:[]).concat(["This is a data sheet to enter in ROE Web (or the Service Canada paper form). It is not the official ROE. It contains the employee's SIN: keep it private."]);
+  notes.forEach(function(t){ var ls=doc.splitTextToSize(t,Rt-L); doc.text(ls,L,y); y+=ls.length*10+2; });
+  return new Uint8Array(doc.output("arraybuffer"));
+}
+$("roe-pdf").addEventListener("click",busy($("roe-pdf"),async function(){ var co=CO(), e=co.employees.find(function(x){return x.id===$("roe-emp").value;}); if(!e) return; save(new Blob([await roePdf(co,e)],{type:"application/pdf"}),roeFile(e,"pdf")); }));
 
 /* ===================== EXCEL EXPORTS ===================== */
 var HIST_COLS=[["Pay date","payDate"],["Period start","start"],["Period end","end"],["Employee ID","empId"],["Employee","name"],["Regular hours","reghrs",6],["Regular pay","reg",2],["OT hours","othrs",6],["Overtime","ot",2],["Holiday pay","hol",2],["Sick hours","sickHrs",6],["Sick pay","sick",2],["Other hours","othHrs",6],["Other hours pay","othpay",2],["Vacation pay","vacpay",2],["Vacation accrued","vacacc",2],["Vacation paid out","vacout",2],["Bonus","bonus",2],["Other earnings","oth",2],["Gross","gross",3],["Taxable benefit","tb",2],["Insurable hours","insHrs",6],["Insurable earnings","ie",2],["Pensionable earnings","pi",2],["CPP","cpp",2],["CPP2","cpp2",2],["EI","ei",2],["Income tax","tax",2],["RRSP/RPP","rrsp",2],["Union dues","union",2],["Other deduction","othded",2],["Loan repayment","loanRep",2],["Loan / advance paid (not taxed)","loan",2],["Reimbursement / allowance (not taxed)","reimb",2],["Net pay","net",3],["Employer CPP","ercpp",2],["Employer CPP2","ercpp2",2],["Employer EI","erei",2]];
@@ -4045,7 +4129,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="b776a04de73d";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="bbb7381c2d89";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
