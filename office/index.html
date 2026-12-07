@@ -275,6 +275,14 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <div class="phead"><strong>Employees</strong><button type="button" class="sm right" id="emp-add">Add employee</button></div>
           <div class="tbl"><table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th class="num">Rate</th><th>Hired</th><th>Status</th></tr></thead><tbody id="emp-rows"></tbody></table></div>
           <p class="foot" style="margin-top:8px">Click an employee to edit. Clients can update names, addresses, emails, start and last days and add new hires through their submission sheet; pay rates, TD1 and deductions are kept here.</p>
+          <fieldset class="fset" id="stm-box" style="margin-top:14px"><legend>Employee statement</legend>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+              <label style="margin:0">From<input type="date" id="stm-from"></label><label style="margin:0">To<input type="date" id="stm-to"></label>
+              <label style="margin:0;min-width:200px">Employee<select id="stm-emp"></select></label>
+              <button type="button" class="sm" id="stm-pdf">PDF</button><button type="button" class="ghost sm" id="stm-xlsx">Excel</button>
+            </div>
+            <p class="sub" style="margin:8px 0 0">One line for each pay with a pay date in these dates: hours, gross, CPP, EI, tax, other deductions and net, with totals. "All employees" makes one file with every employee.</p>
+          </fieldset>
         </div>
         <div id="emp-form" hidden>
           <div class="phead"><strong id="ef-title"></strong><button type="button" class="linkbtn right" id="ef-del">Delete</button></div>
@@ -1747,6 +1755,11 @@ function calcPay(co,emp,en,per,ytd){
   return {empId:emp.id,name:empName(emp),hourly:hourly,rate:rate,hreq:hreq,reghrs:r2(reghrs),reg:reg,othrs:othrs,ot:ot,holHrs:holHrs,hol:hol,sickHrs:sickHrs,sick:sick,othHrs:othHrs,othpay:othpay,vacPct:vp,vacMode:vm,vacpay:vacpay,vacacc:vacacc,vacout:vacout,vacBal:r2(vacAvail-vacout),vacShort:vacShort,vacAuto:vacAuto,oth:oth,bonus:bonus,tb:tb,
     rrsp:rrsp,union:union,othded:othded,loan:loan,reimb:reimb,loanRep:loanRep,othdesc:en.dedDesc||"",gross:gross,pi:r2(pi),ie:r2(ie),insHrs:insHrs,cpp:cpp,cpp2:cpp2,ei:ei,tax:tax,taxCalc:taxCalc,taxSet:taxSet,totded:totded,net:net,ercpp:cpp,ercpp2:cpp2,erei:r2(ei*R.eiEr),f5b:F5B};
 }
+/* employee names: first letter of each word capital, the rest small (owner FM, 2026-12-07: "MAKE THE FONT ALWAYS
+   (FIRST LETTER FOR EACH WORD CAPITAL AND THE OTHER NORMAL)", "ONLY FOR THE EMPLOYEES NAME"). Words typed in mixed
+   case on purpose (McDonald, DeSouza) are kept; "EIMAN" and "eiman" both become "Eiman". */
+function nameCase(s){ return String(s==null?"":s).replace(/[\p{L}'’-]+/gu,function(w){ return w===w.toUpperCase()||w===w.toLowerCase()?w.toLowerCase().replace(/(^|[-'’])(\p{L})/gu,function(m,a,b){ return a+b.toUpperCase(); }):w; }); }
+function normEmpNames(st){ var n=0; ((st&&st.companies)||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ ["first","last"].forEach(function(k){ if(e[k]&&document.activeElement&&document.activeElement.id==="ef-"+k&&e.id===(typeof empSel!=="undefined"?empSel:null)) return; var v=nameCase(e[k]); if(e[k]&&v!==e[k]){ e[k]=v; n++; } }); }); }); return n; }
 function empName(e){ return ((e.first||"")+" "+(e.last||"")).trim()||"(no name)"; }
 /* YTD before a pay: opening balances + paid runs earlier in the same year */
 var YK=["gross","pi","ie","insHrs","cpp","cpp2","ei","tax","bonus","f5b","rrsp","union","tb","vacacc","vacout","vacpay","reg","ot","hol","sick","othpay","oth","othded","loan","reimb","loanRep","net","ercpp","ercpp2","erei","reghrs","othrs"];
@@ -1804,7 +1817,7 @@ var saveT=null, saving=Promise.resolve();
 function diskCopy(s){ return JSON.parse(JSON.stringify(s)); }
 function persist(){ clearTimeout(saveT); saveT=setTimeout(function(){ persistNow(); },300); }
 async function persistNow(){
-  clearTimeout(saveT);
+  clearTimeout(saveT); normEmpNames(store);
   try{ var d=await idb(); await new Promise(function(res,rej){ var t=d.transaction("kv","readwrite"); t.objectStore("kv").put(diskCopy(store),"store"); t.oncomplete=res; t.onerror=function(){rej(t.error);}; }); }
   catch(e){ try{ localStorage.setItem(DB_NAME,JSON.stringify(diskCopy(store))); }catch(e2){ alert("Could not save: "+e2.message+". Download a backup now."); } }
 }
@@ -2229,7 +2242,7 @@ var EMP_F=["id","first","last","addr1","addr2","email","position","sin","ptype",
 var OPEN_F=["year","gross","cpp","cpp2","ei","tax","bonus","tb","vac","insHrs","reg","vacpay","hol"];
 var empSel=null;
 function renderEmps(){
-  var co=CO();
+  var co=CO(); if(typeof stmPaint==="function") stmPaint(co);
   $("emp-rows").innerHTML=co.employees.length?co.employees.map(function(e){ var miss=empMissing(e);
     return '<tr class="'+(e.id===empSel?"sel":"")+'" data-emp="'+esc(e.id)+'"><td>'+esc(e.id)+'</td><td><b>'+esc(empName(e))+'</b><div class="sub">'+esc(e.position||"")+'</div></td><td>'+esc(e.ptype)+'</td><td class="num">'+(e.ptype==="Salary"?m$(e.rate)+"/yr":m$(e.rate)+"/h")+'</td><td>'+esc(e.hire||"")+'</td><td>'+(e.active===false?'<span class="pill idle">Inactive</span>':miss.length?'<span class="pill bad">Missing: '+esc(miss.join(", "))+"</span>":'<span class="pill ok">Active</span>')+"</td></tr>"; }).join(""):'<tr><td colspan="6" class="empty">No employees yet.</td></tr>';
   var e=co.employees.find(function(x){return x.id===empSel;});
@@ -2931,6 +2944,75 @@ $("run-nopay").addEventListener("click",function(){ var co=CO(), per=curPer(co);
 $("run-nopayundo").addEventListener("click",function(){ var co=CO(), per=curPer(co), run=runFor(co,per); if(!run||run.status!=="nopay") return;
   if(!confirm("Payroll is needed for "+periodText(per.start,per.end)+" after all? The period opens again so hours can be entered.")) return;
   var now=new Date().toISOString(); run.status="open"; delete run.noPay; run.log.push({at:now,what:"Opened again: payroll needed"}); persist(); renderRun(); msg("The period is open again.","ok"); });
+
+/* employee names are tidied when the box is left, and for every saved record (see nameCase in core.js) */
+["first","last"].forEach(function(k){ $("ef-"+k).addEventListener("change",function(){ var el=$("ef-"+k), v=nameCase(el.value); if(v===el.value) return; el.value=v; el.dispatchEvent(new Event("input")); }); });
+setTimeout(function(){ if(normEmpNames(store)){ persist(); render(); } },1500);
+
+/* ===================== EMPLOYEE STATEMENT =====================
+   owner FM, 2026-12-07: "i want statement by employees" — every pay in chosen dates (default this year), one line per
+   pay with hours, gross, CPP, EI, tax, other deductions and net, with totals; PDF or Excel; one employee or all. */
+function stmPaint(co){ var f=$("stm-from"), t=$("stm-to"), sel=$("stm-emp"); if(!f.value) f.value=yearOf(today())+"-01-01"; if(!t.value) t.value=yearOf(today())+"-12-31";
+  var cur=sel.value||empSel||"";
+  sel.innerHTML='<option value="*">All employees (one file)</option>'+co.employees.map(function(e){ return '<option value="'+esc(e.id)+'">'+esc(empName(e))+" ("+esc(e.id)+")</option>"; }).join("");
+  sel.value=co.employees.some(function(e){ return e.id===cur; })?cur:(cur==="*"?"*":(co.employees[0]?co.employees[0].id:"*")); }
+function stmLines(co,e,from,to){
+  return (co.runs||[]).filter(function(r){ return r.status==="paid"&&r.payDate>=from&&r.payDate<=to&&r.results&&r.results[e.id]; })
+    .sort(function(a,b){ return a.payDate<b.payDate?-1:1; }).map(function(r){ var x=r.results[e.id];
+      return {pay:r.payDate,start:r.start,end:r.end,hrs:N(x.insHrs),gross:N(x.gross),cpp:r2(N(x.cpp)+N(x.cpp2)),ei:N(x.ei),tax:N(x.tax),
+        oth:r2(N(x.rrsp)+N(x.union)+N(x.othded)+N(x.loanRep)),nt:r2(N(x.loan)+N(x.reimb)),net:N(x.net),rev:!!r.revised}; }); }
+var STM_K=["hrs","gross","cpp","ei","tax","oth","nt","net"];
+function stmCols(lines){ var c=[["hrs","Hours"],["gross","Gross"],["cpp","CPP"],["ei","EI"],["tax","Income tax"],["oth","Other deductions"]];
+  if(lines.some(function(l){ return l.nt; })) c.push(["nt","Not taxed (+)"]); c.push(["net","Net pay"]); return c; }
+function stmTot(lines){ var t={}; STM_K.forEach(function(k){ t[k]=r2(lines.reduce(function(s,l){ return s+N(l[k]); },0)); }); return t; }
+function stmPick(){ var co=CO(), from=$("stm-from").value, to=$("stm-to").value, w=$("stm-emp").value;
+  if(!from||!to||from>to){ alert("Choose the From and To dates (From must be before To)."); return null; }
+  var emps=w==="*"?co.employees:co.employees.filter(function(e){ return e.id===w; });
+  var list=emps.map(function(e){ return {e:e,lines:stmLines(co,e,from,to)}; }).filter(function(x){ return x.lines.length; });
+  if(!list.length){ alert("No finished (paid) pay runs "+(w==="*"?"":"for "+empName(emps[0])+" ")+"with a pay date from "+longDate(from)+" to "+longDate(to)+"."); return null; }
+  return {co:co,from:from,to:to,all:w==="*",list:list}; }
+function stmFile(p,ext){ var who=p.all?"All employees":empName(p.list[0].e); return clean("Statement - "+p.co.name+" - "+who+" - "+p.from+" to "+p.to)+"."+ext; }
+async function stmPdf(p){
+  var jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), co=p.co, L=40, R=572, first=true;
+  function f(st,sz,g){ doc.setFont("Carlito",st); doc.setFontSize(sz); var c=g==null?20:g; doc.setTextColor(c,c,c); }
+  p.list.forEach(function(it){ var e=it.e, lines=it.lines, cols=stmCols(lines), tot=stmTot(lines), x0=232, w=(R-x0)/cols.length, y;
+    if(!first) doc.addPage(); first=false;
+    function head(){ f("bold",13); doc.text(co.name||"",L,56); f("normal",9,90); [co.addr1,co.addr2,co.bn?"RP "+co.bn:""].filter(Boolean).forEach(function(l,i){ doc.text(l,L,70+i*12); });
+      f("bold",14); doc.text("Employee statement",R,56,{align:"right"}); f("normal",9,90); doc.text("Pay dates "+longDate(p.from)+" to "+longDate(p.to),R,70,{align:"right"});
+      f("bold",11); doc.text(empName(e),L,120); f("normal",9,90); doc.text([e.id,e.position,[e.addr1,e.addr2].filter(Boolean).join(", ")].filter(Boolean).join(" · "),L,133);
+      y=152; doc.setFillColor(236,239,236); doc.rect(L,y,R-L,26,"F"); f("bold",8.5);
+      doc.text("Pay date",L+4,y+16); doc.text("Period",L+66,y+16);
+      cols.forEach(function(c,i){ var lb={tax:"Income\ntax",oth:"Other\ndeductions",nt:"Not taxed\n(+)"}[c[0]]||c[1], ls=lb.split("\n");
+        ls.forEach(function(t,k){ doc.text(t,x0+(i+1)*w-4,y+(ls.length>1?11+k*9:16),{align:"right"}); }); }); y+=26; }
+    head();
+    lines.forEach(function(l){ if(y>730){ doc.addPage(); head(); }
+      f("normal",8.5); doc.text(shortDate(l.pay)+", "+yearOf(l.pay)+(l.rev?" *":""),L+4,y+12); doc.text(periodText(l.start,l.end,"–"),L+66,y+12);
+      cols.forEach(function(c,i){ doc.text(c[0]==="hrs"?String(r2(l.hrs)):money(l[c[0]]),x0+(i+1)*w-4,y+12,{align:"right"}); });
+      doc.setDrawColor(225,229,226); doc.setLineWidth(.5); doc.line(L,y+16,R,y+16); y+=16; });
+    if(y>720){ doc.addPage(); head(); }
+    doc.setDrawColor(40,40,40); doc.setLineWidth(1); doc.line(L,y+1,R,y+1); f("bold",9);
+    doc.text("Total · "+lines.length+" pay"+(lines.length>1?"s":""),L+4,y+14); cols.forEach(function(c,i){ doc.text(c[0]==="hrs"?String(tot.hrs):money(tot[c[0]]),x0+(i+1)*w-4,y+14,{align:"right"}); });
+    y+=30; f("normal",8,110);
+    if(lines.some(function(l){ return l.rev; })){ doc.text("* corrected pay run: the corrected amounts are shown.",L,y); y+=11; }
+    doc.text("CPP includes CPP2. Other deductions: RRSP/RPP, union dues, other deductions and loan repayments."+(cols.some(function(c){ return c[0]==="nt"; })?" Not taxed: loans/advances and reimbursements paid with the pay.":""),L,y);
+  });
+  var n=doc.getNumberOfPages(); for(var i=1;i<=n;i++){ doc.setPage(i); f("normal",8,120); doc.text("Printed "+longDate(today())+(S("firm")?" by "+S("firm"):""),L,768); doc.text("Page "+i+" of "+n,R,768,{align:"right"}); }
+  return new Uint8Array(doc.output("arraybuffer"));
+}
+function stmBook(p){ var sheets=[], used={};
+  function sname(s){ var b=String(s).replace(/[\[\]:*?\/\\]/g," ").slice(0,28).trim()||"Employee", n=b, k=2; while(used[n.toLowerCase()]){ n=b.slice(0,26)+" "+k++; } used[n.toLowerCase()]=1; return n; }
+  if(p.all){ var sh=[[{v:"Employee statements: "+p.co.name,s:4}],["Pay dates "+longDate(p.from)+" to "+longDate(p.to)],[],{cells:["Employee","ID","Pays","Hours","Gross","CPP","EI","Income tax","Other deductions","Not taxed (+)","Net pay"].map(function(h){ return {v:h,s:5}; }),ht:30}];
+    p.list.forEach(function(it){ var t=stmTot(it.lines); sh.push([empName(it.e),it.e.id,it.lines.length,{v:t.hrs,s:6},{v:t.gross,s:2},{v:t.cpp,s:2},{v:t.ei,s:2},{v:t.tax,s:2},{v:t.oth,s:2},{v:t.nt,s:2},{v:t.net,s:2}]); });
+    var a=5, b=sh.length; sh.push([{v:"Total",s:1},"",{v:p.list.reduce(function(s,it){ return s+it.lines.length; },0),s:8,f:"SUM(C"+a+":C"+b+")"}].concat([3,4,5,6,7,8,9,10].map(function(i){ var Lc=XL.col(i); return {v:0,s:i===3?8:3,f:"SUM("+Lc+a+":"+Lc+b+")"}; })));
+    sheets.push({name:sname("All employees"),widths:[26,8,7,9,12,11,11,12,12,12,12],rows:sh,freeze:4}); }
+  p.list.forEach(function(it){ var e=it.e, lines=it.lines, H=["Pay date","Period start","Period end","Hours","Gross","CPP","EI","Income tax","Other deductions","Not taxed (+)","Net pay"];
+    var rows=[[{v:"Employee statement: "+empName(e)+" ("+e.id+")",s:4}],[p.co.name+" · pay dates "+longDate(p.from)+" to "+longDate(p.to)],[],{cells:H.map(function(h){ return {v:h,s:5}; }),ht:30}];
+    lines.forEach(function(l){ rows.push([l.pay+(l.rev?" (corrected)":""),l.start,l.end,{v:l.hrs,s:6},{v:l.gross,s:2},{v:l.cpp,s:2},{v:l.ei,s:2},{v:l.tax,s:2},{v:l.oth,s:2},{v:l.nt,s:2},{v:l.net,s:2}]); });
+    var a=5, b=rows.length, t=stmTot(lines); rows.push([{v:"Total",s:1},"",""].concat(["hrs","gross","cpp","ei","tax","oth","nt","net"].map(function(k,i){ var Lc=XL.col(i+3); return {v:t[k],s:i===0?8:3,f:"SUM("+Lc+a+":"+Lc+b+")"}; })));
+    sheets.push({name:sname(empName(e)),widths:[14,12,12,9,12,11,11,12,12,12,12],rows:rows,freeze:4}); });
+  return XL.book(sheets); }
+$("stm-pdf").addEventListener("click",busy($("stm-pdf"),async function(){ var p=stmPick(); if(!p) return; save(new Blob([await stmPdf(p)],{type:"application/pdf"}),stmFile(p,"pdf")); }));
+$("stm-xlsx").addEventListener("click",function(){ var p=stmPick(); if(!p) return; save(stmBook(p),stmFile(p,"xlsx")); });
 
 /* ===================== CLIENT PORTAL (private link per company; auto-import) ===================== */
 DEF_SET.portalUrl=""; DEF_SET.sbUrl=""; DEF_SET.sbKey=""; DEF_SET.adminEmail=""; DEF_SET.portalLogin="link";
@@ -3963,7 +4045,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="8be8da49fef5";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="b776a04de73d";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
