@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payroll Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script>
 /* ===== SETUP: paste your Supabase project values here (Supabase > Project Settings > API Keys) ===== */
 window.PORTAL_CONFIG = {
@@ -104,11 +106,64 @@ td.note input{min-width:160px}
 .drow button{padding:6px 12px;font-size:13px}
 .done{background:var(--soft);border-radius:10px;padding:14px 16px;margin-bottom:14px}
 .empty-emp{padding:22px 14px!important;text-align:center;line-height:1.6;color:var(--muted)}.empty-emp b{color:inherit}.empty-emp .primary{margin-top:12px}
+
+/* ===== Look of the new MMTAX website (owner FM, 2026-12-08: "make the layout from the soul of our new website"):
+   ivory page, midnight top bar, logo green buttons with spaced capitals and square corners, thin lines instead of
+   boxes and shadows, Cormorant Garamond headings and Jost text. ===== */
+:root{--bg:#F6F1E7;--panel:#FFFFFF;--ink:#13212B;--muted:#56636C;--line:#DDD5C6;--accent:#0B7D3F;--accent-h:#096B36;--accent-ink:#fff;--soft:#EAF4EC;--input:#FBF8F1;--ok:#0B7D3F;--bad:#B3261E;--warn:#8A5A00;--label:#02679A;--night:#07141D;--night2:#050F16;--sky:#9FD3EE;--lux:#3DBE7E;
+  --sans:"Jost","Segoe UI",system-ui,-apple-system,Arial,sans-serif;--serif:"Cormorant Garamond",Georgia,"Times New Roman",serif}
+@media (prefers-color-scheme:dark){:root{--bg:#07141D;--panel:#0C1D28;--ink:#F6F1E7;--muted:#A9B6BE;--line:#22343F;--accent:#3DBE7E;--accent-h:#5BCB92;--accent-ink:#07141D;--soft:#123227;--input:#102633;--ok:#3DBE7E;--bad:#FF8A80;--warn:#E6B450;--label:#9FD3EE;color-scheme:dark}}
+body{font:16px/1.6 var(--sans);font-weight:400;letter-spacing:.005em}
+.top{display:block;margin:0;background:var(--night);color:#F6F1E7;border-bottom:1px solid #1B2A34}
+.top .in{width:100%;max-width:1040px;margin:0 auto;padding:16px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.top #title{font-family:var(--serif);font-weight:500;font-size:28px;letter-spacing:.02em;line-height:1}
+.top .tag{display:inline-flex;align-items:center;gap:10px;color:var(--lux);font-size:11.5px;font-weight:500;letter-spacing:.24em;text-transform:uppercase}
+.top .tag::before{content:"";width:22px;height:1px;background:var(--lux)}
+.top .who{margin-left:auto;color:#C9D3D9;font-size:13px}
+.top .who button.link{color:#F6F1E7}
+.wrap{padding-top:28px}
+h2,#co-name{font-family:var(--serif);font-weight:500;letter-spacing:.01em}
+#co-name{font-size:34px;line-height:1.1}
+.panel{border-radius:0;border-color:var(--line);box-shadow:none;padding:22px}
+.period{gap:34px}
+.period div span{font-size:11.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--label);margin-bottom:2px}
+.period div b{font-family:var(--serif);font-weight:600;font-size:22px}
+label,th{letter-spacing:.16em;font-weight:500;color:var(--label)}
+th{font-size:11px}
+input,select,textarea{border-radius:0;background:var(--input);border-color:var(--line)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{border-radius:0;font-weight:500;font-size:13px;letter-spacing:.16em;text-transform:uppercase;padding:12px 24px}
+button:hover:not(:disabled){background:var(--accent-h)}
+button.ghost,button.ghost:hover:not(:disabled){background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.ghost:hover:not(:disabled){background:var(--soft)}
+button.link,button.link:hover:not(:disabled),.xx,.xx:hover:not(:disabled),.emp .eh .tog,.emp .eh .tog:hover:not(:disabled){background:none;text-transform:none;letter-spacing:0}
+button.link{font-size:inherit;padding:0}
+.xx{font-size:18px;padding:2px 8px}
+.emp .eh .tog{font-size:14px;font-weight:600}
+.tabs{gap:26px;border-bottom:1px solid var(--line);margin-bottom:0}
+.tab,.tab:hover:not(:disabled){background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;padding:12px 2px;margin-bottom:-1px}
+.tab[aria-selected=true],.tab[aria-selected=true]:hover{background:transparent;color:var(--ink);border-color:var(--accent)}
+#work>.panel{border-top:0}
+.pill{border-radius:0;font-weight:500;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;padding:5px 12px}
+.xh{border-radius:0}
+.emp,.dgrp{border-radius:0}
+.done{border-radius:0;border-left:3px solid var(--accent)}
+.bar{background:var(--panel);border-top:1px solid var(--line)}
+.bar button{padding:11px 18px}
+.docf button{padding:7px 14px;font-size:12px}
+.drow button{padding:7px 14px;font-size:12px}
+.docs{margin-top:0}.docs h3{font-family:var(--serif);font-weight:500;font-size:24px}
+.login h2{font-size:30px}
+select.addh{font-size:14px}
+.scan{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:12px 14px;background:var(--bg);border:1px dashed var(--line)}.scan .sub{flex:1;min-width:200px}
+#n-list{margin-top:14px}#e-add{margin-top:12px}
+@media (max-width:640px){.tabs{gap:16px;overflow-x:auto}.tab,.tab:hover:not(:disabled){font-size:12px;letter-spacing:.08em;white-space:nowrap}.period{gap:10px 24px}#co-name{font-size:28px}.top #title{font-size:24px}.top .in{padding:12px 16px}.wrap{padding-top:18px}}
 </style>
 </head>
 <body>
+<header class="top"><div class="in"><div class="brand"><span id="title">Payroll Portal</span><span class="tag">Payroll portal</span></div><span class="who" id="who"></span></div></header>
 <div class="wrap">
-  <header><h1 id="title">Payroll Portal</h1><span class="who" id="who"></span></header>
 
   <section id="v-setup" class="panel" hidden><b>This portal is not connected yet.</b><p class="muted">Create this page from the Payroll Centre (Settings > Client portal > Download the portal page), then upload it again.</p></section>
 
@@ -132,17 +187,19 @@ td.note input{min-width:160px}
     <div id="done" class="done" hidden></div>
     <div id="noperiod" class="panel" hidden><b>No payroll is open right now.</b><p class="muted">Your accountant opens each pay period here before it is due. Your past pay stubs and PD7As are below. You'll get an email when it's time to enter hours.</p></div>
     <div id="work">
-      <div class="tabs" role="tablist"><button class="tab" data-t="hours" aria-selected="true">1. Hours</button><button class="tab" data-t="emps" aria-selected="false">2. Employees</button><button class="tab" data-t="hist" aria-selected="false">History</button></div>
+      <div class="tabs" role="tablist"><button class="tab" data-t="hours" aria-selected="true">1. Hours</button><input type="file" id="scan-file" accept="image/*" hidden><button class="tab" data-t="emps" aria-selected="false">2. Employees</button><button class="tab" data-t="hist" aria-selected="false">Pay stubs &amp; PD7A</button></div>
       <div class="panel" id="t-hours">
         <p class="muted" style="margin-top:0">Enter the hours each employee worked in this pay period. <b>Leave Regular hours blank</b> if they worked their usual hours (salaried staff: leave blank for a full period). Need overtime, vacation, sick, stat holiday or other hours? Choose them from <b>+ Add hours</b>.</p>
         <div class="tbl"><table><thead><tr><th>Employee</th><th>Usual</th><th>Regular hours</th><th>Other hours</th><th>Note for your accountant</th></tr></thead><tbody id="h-rows"></tbody></table></div>
-      </div>
-      <div class="panel" id="t-emps" hidden>
-        <p class="muted" style="margin-top:0">Tap <b>Edit</b> on an employee to update their address, email, position or vacation pay, or to mark that they left. To add someone, use <b>+ Add a new employee</b> at the bottom. Pay rates can only be changed by your accountant: mention it in a note.</p>
-        <div id="e-list"></div>
+        <div id="n-list"></div>
         <button class="ghost" id="e-add">+ Add a new employee</button>
       </div>
-      <div class="panel" id="t-hist" hidden><div class="tbl"><table><thead><tr><th>Pay date</th><th>Status</th><th>Submitted</th><th>By</th></tr></thead><tbody id="hi-rows"></tbody></table></div><div class="docs"><h3>Pay stubs and PD7As</h3><p class="muted" style="margin:0">Every pay stub and PD7A your accountant issued, to open or download any time.</p><div class="docf" id="d-filter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="stub" aria-pressed="false">Pay stubs</button><button type="button" data-f="pd7a" aria-pressed="false">PD7A</button></div><div id="d-list"><p class="muted">Loading…</p></div></div></div>
+      <div class="panel" id="t-emps" hidden>
+        <p class="muted" style="margin-top:0">Tap <b>Edit</b> on an employee to update their address, email, position or vacation pay, or to mark that they left. To add someone, click <b>+ Add a new employee</b>: it opens on the Hours tab. Pay rates can only be changed by your accountant: mention it in a note.</p>
+        <div id="e-list"></div>
+        <button class="ghost" id="e-add2">+ Add a new employee</button>
+      </div>
+      <div class="panel" id="t-hist" hidden><div class="docs"><h3>Pay stubs and PD7As</h3><p class="muted" style="margin:0">Every pay stub and PD7A your accountant issued, to open or download any time.</p><div class="docf" id="d-filter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="stub" aria-pressed="false">Pay stubs</button><button type="button" data-f="pd7a" aria-pressed="false">PD7A</button></div><div id="d-list"><p class="muted">Loading…</p></div></div></div>
     </div>
   </section>
 </div>
@@ -179,7 +236,7 @@ var api=window.__PORTAL_API||(function(){
 })();
 var st={email:"",co:null,per:null,emps:[],sub:null,data:null,dirty:false,locked:false};
 window.__portalBusy=function(){ return !!st.dirty; }; /* the auto-updater waits while there are unsaved entries */
-if(CFG.firm&&!/^(@@|Your Firm Name$)/.test(CFG.firm)){ $("title").textContent=CFG.firm+" · Payroll Portal"; document.title=CFG.firm+" Payroll Portal"; }
+if(CFG.firm&&!/^(@@|Your Firm Name$)/.test(CFG.firm)){ $("title").textContent=CFG.firm; document.title=CFG.firm+" Payroll Portal"; }
 function show(v){ ["v-setup","v-login","v-main"].forEach(function(id){ $(id).hidden=id!==v; }); $("bar").hidden=v!=="v-main"||!st.per||st.locked; }
 
 /* ---------- load ---------- */
@@ -221,7 +278,6 @@ async function start(){
   st.locked=!!(st.sub&&st.sub.status==="imported"); st.dirty=false;
   $("b-name").value=lsGet("payroll-portal-name");
   show("v-main"); render();
-  if(st.per&&!st.locked&&!allRows().length) goTab("emps");
 }
 /* ---------- render ---------- */
 var IN=[["hours","Regular hours"]];
@@ -257,7 +313,8 @@ function renderHours(){
   $("h-rows").innerHTML=allRows().map(rowHtml).join("")||'<tr><td colspan="5" class="empty-emp"><b>No employees on file yet.</b><br>Add your employees first, then enter their hours here.'+(st.locked?"":'<br><button type="button" class="primary" id="h-addemp">+ Add an employee</button>')+'</td></tr>';
 }
 function goTab(t){ document.querySelectorAll(".tab").forEach(function(x){ x.setAttribute("aria-selected",x.dataset.t===t); }); ["hours","emps","hist"].forEach(function(k){ $("t-"+k).hidden=k!==t; }); if(st.per) bar(); }
-$("h-rows").addEventListener("click",function(ev){ if(!ev.target.closest("#h-addemp")) return; goTab("emps"); $("e-add").click(); });
+$("h-rows").addEventListener("click",function(ev){ if(!ev.target.closest("#h-addemp")) return; $("e-add").click(); });
+$("e-add2").addEventListener("click",function(){ goTab("hours"); $("e-add").click(); });
 function rerow(id,focusK){ var r=allRows().find(function(x){return x.id===id;}), tr=$("h-rows").querySelector('tr[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]'); if(!r||!tr) return; tr.outerHTML=rowHtml(r); if(focusK){ var n=$("h-rows").querySelector('tr[data-id="'+id+'"] [data-k="'+focusK+'"]'); if(n) n.focus(); } }
 $("h-rows").addEventListener("change",function(ev){ var t=ev.target; if(!t.dataset.add||!t.value) return; var id=t.closest("tr").dataset.id; added[id]=(added[id]||[]).concat([t.value]); rerow(id,t.value); });
 $("h-rows").addEventListener("click",function(ev){ var b=ev.target.closest("[data-rm]"); if(!b) return; var id=b.closest("tr").dataset.id, k=b.dataset.rm; added[id]=(added[id]||[]).filter(function(x){return x!==k;}); if(st.data.hours[id]){ delete st.data.hours[id][k]; dirty(); } rerow(id); });
@@ -281,8 +338,10 @@ function renderEmps(){
         '<div class="fs"><h4>Address</h4><div class="g2">'+inp("addr1","Street address",g("addr1"),dis,{full:true})+inp("addr2","City, province, postal code",g("addr2"),dis,{full:true})+"</div></div>"+
         '<div class="fs"><h4>Job</h4><div class="g2">'+inp("position","Position",g("position"),dis)+inp("endDate","Last day worked (only if leaving)",ch.endDate!=null?ch.endDate:(e.end_date||""),dis,{type:"date"})+
         '<label class="chk full"><input type="checkbox" data-k="active"'+(active?" checked":"")+dis+"> Still working here</label>"+inp("note","Note for your accountant (optional)",ch.note,dis,{full:true})+"</div></div>"+vacFs(ch.vacPct!=null?ch.vacPct:(e.vac_pct||""),ch.vacMode!=null?ch.vacMode:(e.vac_mode||""),e.vac_eff,dis,false)+"</div>":"")+"</div>"; });
+  $("e-list").innerHTML=h||'<p class="muted">No employees on file yet. New employees are added on the Hours tab.</p>'; h="";
   st.data.newHires.forEach(function(n,i){ var nm=((n.first||"")+" "+(n.last||"")).trim();
     h+='<div class="emp new" data-new="'+esc(n.tmp)+'"><div class="eh"><div><div class="nm">'+esc(nm||"New employee")+' <span class="pill warn">new</span></div><div class="meta">Fill in what you have; your accountant completes the rest.</div></div>'+(st.locked?"":'<button type="button" class="tog" data-del="'+esc(n.tmp)+'" style="color:var(--bad)">Remove</button>')+'</div><div class="eb">'+
+      (st.locked?"":'<div class="scan"><button type="button" class="ghost" data-scan="'+esc(n.tmp)+'">Fill from a photo of an ID</button><span class="sub" data-scanmsg>Driver\'s licence or passport: fills the name and address. The photo is read on this device only: it is not saved or sent.</span></div>')+
       '<div class="fs"><h4>Personal</h4><div class="g2">'+inp("first","First name",n.first,dis,{ac:"off"})+inp("last","Last name",n.last,dis,{ac:"off"})+inp("email","Email (for pay stubs)",n.email,dis,{type:"email",im:"email"})+
         inp("sin","SIN (optional)",n.sin,dis,{im:"numeric",ph:"123 456 789",ac:"off",hint:"If you don't have it yet, leave it blank: your accountant will ask the employee."})+"</div></div>"+
       '<div class="fs"><h4>Address</h4><div class="g2">'+inp("addr1","Street address",n.addr1,dis,{full:true})+inp("addr2","City, province, postal code",n.addr2,dis,{full:true})+"</div></div>"+
@@ -290,12 +349,13 @@ function renderEmps(){
         '<label>Paid<select data-k="ptype"'+dis+'><option'+(n.ptype==="Salary"?"":" selected")+'>Hourly</option><option'+(n.ptype==="Salary"?" selected":"")+">Salary</option></select></label>"+
         inp("rate",n.ptype==="Salary"?"Annual salary ($)":"Hourly rate ($)",n.rate,dis,{im:"decimal"})+inp("stdHrs","Usual hours per week",n.stdHrs,dis,{im:"decimal"})+inp("note","Note for your accountant (optional)",n.note,dis,{full:true})+"</div></div>"+
       vacFs(n.vacPct||"",n.vacMode||"",null,dis,true)+'<p class="sub" style="margin:10px 0 0">Your accountant will ask the new employee for their TD1 forms directly.</p></div></div>'; });
-  $("e-list").innerHTML=h||'<p class="muted">No employees on file yet.</p>';
-  $("e-add").hidden=st.locked;
+  $("n-list").innerHTML=h;
+  $("e-add").hidden=$("e-add2").hidden=st.locked;
 }
 $("e-list").addEventListener("click",function(ev){ var t=ev.target.closest("[data-tog]"); if(!t||ev.target.closest("[data-del]")) return; var id=t.dataset.tog, ch=st.data.changes[id]||{}, cur=openEmp[id]||(Object.keys(ch).length>0&&openEmp[id]!==false); openEmp[id]=!cur; renderEmps(); });
 function sinOk(v){ var d=String(v||"").replace(/\D/g,""); if(!d) return true; if(d.length!==9) return false; var t=0; for(var i=0;i<9;i++){ var x=+d[i]*(i%2?2:1); t+=x>9?x-9:x; } return t%10===0; }
 $("e-list").addEventListener("input",empEdit); $("e-list").addEventListener("change",empEdit);
+$("n-list").addEventListener("input",empEdit); $("n-list").addEventListener("change",empEdit);
 function empEdit(ev){ var t=ev.target, k=t.dataset.k; if(!k) return; var box=t.closest(".emp"); var v=t.type==="checkbox"?t.checked:t.value;
   if(k==="sin"){ var d=v.replace(/\D/g,"").slice(0,9); v=d.replace(/^(\d{3})(\d{1,3})?(\d{1,3})?$/,function(m,a,b,c){ return a+(b?" "+b:"")+(c?" "+c:""); }); if(t.value!==v) t.value=v; t.classList.toggle("bad-in",d.length===9&&!sinOk(d)); }
   if(box.dataset.id){ var e=st.emps.find(function(x){return x.emp_id===box.dataset.id;}), ch=st.data.changes[e.emp_id]=st.data.changes[e.emp_id]||{};
@@ -303,8 +363,63 @@ function empEdit(ev){ var t=ev.target, k=t.dataset.k; if(!k) return; var box=t.c
     if(k==="active"||k==="first"||k==="last"){ if(ev.type==="change") { renderHours(); if(k==="active") box.classList.toggle("inactive",!v); } } }
   else { var n=st.data.newHires.find(function(x){return x.tmp===box.dataset.new;}); n[k]=v; if(k==="ptype"&&ev.type==="change") renderEmps(); if((k==="first"||k==="last")&&ev.type==="change") renderHours(); }
   dirty(); }
-$("e-list").addEventListener("click",function(ev){ var b=ev.target.closest("[data-del]"); if(!b) return; st.data.newHires=st.data.newHires.filter(function(n){return n.tmp!==b.dataset.del;}); delete st.data.hours[b.dataset.del]; dirty(); renderEmps(); renderHours(); });
-$("e-add").addEventListener("click",function(){ st.data.newHires.push({tmp:"new-"+Date.now().toString(36),ptype:"Hourly"}); dirty(); renderEmps(); renderHours(); var l=document.querySelectorAll("#e-list .emp"); var last=l[l.length-1]; last.scrollIntoView({behavior:"smooth",block:"start"}); last.querySelector("input").focus(); });
+$("n-list").addEventListener("click",function(ev){ var b=ev.target.closest("[data-del]"); if(!b) return; st.data.newHires=st.data.newHires.filter(function(n){return n.tmp!==b.dataset.del;}); delete st.data.hours[b.dataset.del]; dirty(); renderEmps(); renderHours(); });
+$("e-add").addEventListener("click",function(){ st.data.newHires.push({tmp:"new-"+Date.now().toString(36),ptype:"Hourly"}); dirty(); renderEmps(); renderHours(); var l=document.querySelectorAll("#n-list .emp"); var last=l[l.length-1]; last.scrollIntoView({behavior:"smooth",block:"start"}); last.querySelector("input").focus(); });
+
+/* ---------- fill a new employee from a photo of an ID (owner FM, 2026-12-08: "take a picture of a drive license,
+   passport,... so it will take the information and fill it"; chose "On the client's device" and "No, only fill the
+   boxes"). The photo is read in this browser by the free text reader hosted with this page (folder ocr/); it is
+   never uploaded, never saved, and only fills empty boxes for the client to check. ---------- */
+var OCR_BASE=window.PORTAL_OCR||"ocr/", ocrLib=null;
+function loadOcr(){ if(ocrLib) return ocrLib; ocrLib=new Promise(function(res,rej){ var sc=document.createElement("script"); sc.src=OCR_BASE+"tesseract.min.js"; sc.onload=function(){ window.Tesseract?res(window.Tesseract):rej(new Error("no reader")); }; sc.onerror=function(){ ocrLib=null; rej(new Error("The photo reader could not be loaded.")); }; document.head.appendChild(sc); }); return ocrLib; }
+function photoCanvas(file){ return new Promise(function(res,rej){ var url=URL.createObjectURL(file), img=new Image();
+  img.onload=function(){ var sc=Math.min(1,2200/Math.max(img.width,img.height)); if(Math.max(img.width,img.height)<1000) sc=1000/Math.max(img.width,img.height);
+    var c=document.createElement("canvas"); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc); var x=c.getContext("2d"); x.drawImage(img,0,0,c.width,c.height);
+    var d=x.getImageData(0,0,c.width,c.height), a=d.data; for(var i=0;i<a.length;i+=4){ var g=.299*a[i]+.587*a[i+1]+.114*a[i+2]; g=g<128?Math.max(0,g*.85-10):Math.min(255,g*1.1+10); a[i]=a[i+1]=a[i+2]=g; } x.putImageData(d,0,0);
+    URL.revokeObjectURL(url); res(c); };
+  img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error("This file is not a photo.")); }; img.src=url; }); }
+function tc(v){ return String(v||"").toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g,function(m,a,b){ return a+b.toUpperCase(); }).replace(/\s+/g," ").trim(); }
+var PROV="ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU";
+function fixPostal(p){ var L={"0":"O","1":"I","5":"S","8":"B","2":"Z","6":"G"}, D={"O":"0","Q":"0","D":"0","I":"1","L":"1","S":"5","B":"8","Z":"2","G":"6","T":"7"};
+  p=p.replace(/\s/g,""); return p.split("").map(function(c,i){ return i%2?(D[c]||c):(L[c]||c); }).join("").replace(/^(...)(...)$/,"$1 $2"); }
+function parseId(txt){
+  var L=String(txt||"").split(/\n/).map(function(x){ return x.replace(/[|_“”"«»]/g," ").replace(/\s+/g," ").trim(); }).filter(Boolean), U=L.map(function(x){ return x.toUpperCase()
+    /* Ontario licences print small field numbers before the name ("1,2") and the address ("8") */
+    .replace(/^\d[\d,.\s]{0,4}?[A-Z]?\s+(?=[A-Z][A-Z'\-]+(?: [A-Z][A-Z'\-]+)?\s*,)/,"").replace(/^\d{1,2}[A-Z]?\s+(?=\d+[A-Z]?\s+[A-Z])/,""); }), out={};
+  /* passport: the machine-readable line P<CAN SURNAME<<GIVEN<NAMES */
+  for(var i=0;i<U.length&&!out.last;i++){ var z=U[i].replace(/\s/g,"").replace(/«/g,"<"), m=/P[<KC]?([A-Z]{3})([A-Z<]+?)<<([A-Z<]+)/.exec(z);
+    if(m&&m[2].replace(/</g,"").length>1){ out.last=tc(m[2].replace(/<+/g," ")); out.first=tc(m[3].replace(/<+/g," ").trim().split(" ")[0]); } }
+  /* labelled cards: "Surname / Nom" and "Given names / Prénoms", value on the same line or the next */
+  var lab=function(re){ for(var j=0;j<U.length;j++){ if(re.test(U[j])){ var rest=U[j].replace(re,"").replace(/^[\s:\/.\-]+/,"").replace(/^(NOM|PR[EÉ]NOMS?)\b[\s:\/.\-]*/,""); if(/^[A-Z][A-Z'\- ]{1,}$/.test(rest)) return rest; if(U[j+1]&&/^[A-Z][A-Z'\- ]{1,}$/.test(U[j+1])) return U[j+1]; } } return ""; };
+  if(!out.last){ var sn=lab(/\b(SURNAME|LAST NAME|FAMILY NAME)\b/), gn=lab(/\b(GIVEN NAMES?|FIRST NAME)\b/); if(sn) out.last=tc(sn); if(gn) out.first=tc(gn.split(" ")[0]); }
+  /* driver's licence (Ontario style): LAST,FIRST MIDDLE on one line */
+  if(!out.last) for(var k=0;k<U.length;k++){ var n=/^(?:\d\s*)?([A-Z][A-Z'\-]+(?: [A-Z][A-Z'\-]+)?)\s*,\s*([A-Z][A-Z'\-]+)(?: [A-Z][A-Z'\- ]*)?$/.exec(U[k]); if(n&&!/\b(ON|ONTARIO|CANADA)\b/.test(U[k])){ out.last=tc(n[1]); out.first=tc(n[2]); break; } }
+  /* address: the line with the province and postal code, and the street line above it */
+  var re=new RegExp("^(.*?)[,.\\s]+("+PROV+")[,.\\s]+([A-Z0-9]{3}\\s?[A-Z0-9]{3})\\b");
+  for(var q=0;q<U.length;q++){ var a=re.exec(U[q]); if(!a) continue; var pc=fixPostal(a[3]); if(!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(pc)) continue;
+    var city=a[1].replace(/^\d+\s+/,"").trim(); out.addr2=(city?tc(city)+", ":"")+a[2]+" "+pc;
+    for(var r=q-1;r>=Math.max(0,q-2);r--){ if(/^\d+[A-Z]?\s+[A-Z0-9]/.test(U[r])||/^(UNIT|APT|SUITE)\b/.test(U[r])){ out.addr1=tc(U[r]).replace(/\b(Ne|Nw|Se|Sw|Po)\b/g,function(x){return x.toUpperCase();}); break; } }
+    break; }
+  return out; }
+async function scanPhoto(tmp,file,msgEl){
+  var say=function(t,bad){ if(msgEl){ msgEl.textContent=t; msgEl.style.color=bad?"var(--bad)":""; } };
+  say("Reading the photo… (the first time takes a few seconds)");
+  var w=null;
+  try{ var T=await loadOcr(), base=new URL(OCR_BASE,location.href).href, c=await photoCanvas(file);
+    w=await T.createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:base,langPath:base,cacheMethod:"none"});
+    var r=await w.recognize(c), got=parseId(r.data.text), n=st.data.newHires.find(function(x){ return x.tmp===tmp; }); if(!n) return;
+    var names={first:"first name",last:"last name",addr1:"street address",addr2:"city, province and postal code"}, filled=[];
+    Object.keys(names).forEach(function(k){ if(got[k]&&!String(n[k]||"").trim()){ n[k]=got[k]; filled.push(names[k]); } });
+    c.width=c.height=0; /* the photo is dropped here; nothing was uploaded */
+    if(filled.length){ dirty(); renderEmps(); renderHours(); var m=document.querySelector('#n-list [data-new="'+tmp+'"] [data-scanmsg]'); if(m){ m.textContent="Filled from the photo: "+filled.join(", ")+". Please check them. The photo was not saved."; m.style.color="var(--ok)"; } }
+    else say(Object.keys(got).length?"The boxes already have details, so nothing was changed.":"Couldn't read the details. Try again with the ID flat, in good light and filling the photo, or type them in.",!Object.keys(got).length);
+  }catch(x){ say((x&&x.message)||"Couldn't read the photo. Please type the details.",true); }
+  finally{ if(w) try{ await w.terminate(); }catch(e){} }
+}
+$("n-list").addEventListener("click",function(ev){ var b=ev.target.closest("[data-scan]"); if(!b) return; var f=$("scan-file"); f.dataset.tmp=b.dataset.scan; f.value=""; f.click(); });
+$("scan-file").addEventListener("change",function(){ var f=this.files&&this.files[0], tmp=this.dataset.tmp; this.value=""; if(!f||!tmp) return;
+  var m=document.querySelector('#n-list [data-new="'+tmp+'"] [data-scanmsg]'); scanPhoto(tmp,f,m); });
+window.__portalParseId=parseId;
 var docs=[], dFilter="all";
 async function loadDocs(){ if(!api.docs){ $("d-list").innerHTML=""; return; } try{ docs=await api.docs()||[]; }catch(x){ docs=[]; $("d-list").innerHTML='<p class="muted">'+(/portal_docs|function|schema cache/i.test(x.message)?"Documents will appear here once your accountant switches this on.":esc(x.message))+"</p>"; return; } renderDocs(); }
 function renderDocs(){ var list=docs.filter(function(d){ return dFilter==="all"||d.kind===dFilter; });
@@ -317,7 +432,7 @@ $("d-list").addEventListener("click",async function(ev){ var b=ev.target.closest
     var url=URL.createObjectURL(new Blob([u],{type:"application/pdf"})), a=document.createElement("a"); a.href=url; a.download=d.filename; a.target="_blank"; a.rel="noopener";
     w=window.open(url,"_blank"); if(!w){ document.body.appendChild(a); a.click(); a.remove(); } setTimeout(function(){ URL.revokeObjectURL(url); },60000);
   }catch(x){ alert("Could not open the document: "+x.message); } b.disabled=false; b.textContent="Open PDF"; });
-function renderHist(rows){ $("hi-rows").innerHTML=(rows||[]).map(function(r){ return "<tr><td>"+longDate(r.pay_date)+"</td><td>"+({draft:"Draft (not submitted)",submitted:"Submitted",imported:"Received"}[r.status]||r.status)+"</td><td>"+(r.submitted_at?esc(new Date(r.submitted_at).toLocaleString("en-CA")):"")+"</td><td>"+esc(r.submitted_by||"")+"</td></tr>"; }).join("")||'<tr><td colspan="4" class="muted">Nothing submitted yet.</td></tr>'; }
+function renderHist(rows){ if(!$("hi-rows")) return; $("hi-rows").innerHTML=(rows||[]).map(function(r){ return "<tr><td>"+longDate(r.pay_date)+"</td><td>"+({draft:"Draft (not submitted)",submitted:"Submitted",imported:"Received"}[r.status]||r.status)+"</td><td>"+(r.submitted_at?esc(new Date(r.submitted_at).toLocaleString("en-CA")):"")+"</td><td>"+esc(r.submitted_by||"")+"</td></tr>"; }).join("")||'<tr><td colspan="4" class="muted">Nothing submitted yet.</td></tr>'; }
 document.querySelectorAll(".tab").forEach(function(b){ b.addEventListener("click",function(){ document.querySelectorAll(".tab").forEach(function(x){ x.setAttribute("aria-selected",x===b); }); ["hours","emps","hist"].forEach(function(t){ $("t-"+t).hidden=t!==b.dataset.t; }); if(st.per) bar(); }); });
 
 /* ---------- save / submit ---------- */
@@ -366,7 +481,7 @@ window.addEventListener("beforeunload",function(e){ if(st.dirty){ e.preventDefau
 if(!api){ show("v-setup"); } else start().catch(function(x){ show("v-login"); $("l-err").textContent=x.message; });
 })();
 </script>
-<script>window.__BUILD="3df48fecdcae";window.__APPKEY="portal";window.__VURL="version.json";
+<script>window.__BUILD="fb75eaca0889";window.__APPKEY="portal";window.__VURL="version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
