@@ -349,14 +349,20 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<input id="cs-crmq" type="search" autocomplete="off" placeholder="Search the CRM companies: type part of the name" aria-label="Search the CRM companies"><select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
           <label style="grid-column:1/-1">Legal name<input id="cs-name"></label><label>Street address<input id="cs-addr1"></label><label>City, prov, postal<input id="cs-addr2"></label>
           <label>CRA payroll account (RP)<input id="cs-bn" placeholder="123456789 RP0001"></label><label>Phone<input id="cs-phone"></label>
-          <label>Paystub layout<select id="cs-stubStyle"><option value="">Standard (pay stub detail)</option><option value="cheque">Cheque style (amount in words, stub below)</option></select></label><label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
+          <label>Paystub layout<select id="cs-stubStyle"><option value="">Template 1 Qk</option><option value="cheque">Template 2 Sg</option><option value="wg">Template 3 Wg</option></select></label><label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
         </div></fieldset>
         <fieldset class="fset"><legend>Client contact</legend><div class="grid2">
           <label>Contact name<input id="cs-contact"></label><label>Contact email<input id="cs-contactEmail" type="email"></label>
           <label style="grid-column:1/-1">CC (optional)<input id="cs-cc" placeholder="separate several with ;"></label>
           <label style="grid-column:1/-1">Client's private payroll link (in every reminder email)<input id="cs-link" readonly></label>
           <div style="grid-column:1/-1;display:flex;gap:10px;align-items:center"><button type="button" class="ghost sm" id="cs-copy">Copy link</button><button type="button" class="linkbtn" id="cs-newlink">Make a new link (stops the old one)</button></div>
-          <label class="ck" style="grid-column:1/-1"><input type="checkbox" id="cs-noAutoMail"> Don't send this company automatic reminders or PD7As</label>
+          <label class="ck" style="grid-column:1/-1"><input type="checkbox" id="cs-autoMail"> Send this company automatic reminders and PD7As</label>
+          <div id="cs-autoBox" style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0" hidden>
+            <label>Send them to<input id="cs-remTo" type="text" placeholder="email; another email"></label>
+            <label>Send the reminder this many days before the client deadline<input id="cs-remDays" inputmode="numeric"></label>
+            <p class="sub" id="cs-autoNote" style="grid-column:1/-1;margin:0"></p>
+          </div>
+          <p class="sub" id="cs-autoOff" style="grid-column:1/-1;margin:0">Off: no automatic reminder or PD7A emails for this company. Tick it, then fill in who gets them and when.</p>
           <label style="grid-column:1/-1">Paystub emails go to<select id="cs-emailMode"><option value="company">The company contact (all stubs in one email)</option><option value="employees">Each employee (one email each)</option><option value="both">Both</option></select></label>
         </div></fieldset>
         <fieldset class="fset"><legend>Pay schedule</legend><div class="grid2">
@@ -2109,6 +2115,71 @@ function drawChequeStub(doc,er,ee,s,c){
   t(X,ry,"Net Pay"); t(rc.p,ry,money(c.net),"right"); t(rc.y,ry,money(c.netYtd),"right"); ln(rc.p-70,rc.p,ry+2.5); ln(rc.y-70,rc.y,ry+2.5);
 }
 
+/* Third paystub layout: "Template 3 Wg" (owner FM, 2026-12-08: "i want to add this template as well, name it :
+   Template 3 Wg", from a sample paystub). Top: company name (or logo) and address, pay period and pay date on the
+   right; employee "Last, First" and address; Job title / Department / Pay rate; vacation earned and balance; Net pay.
+   Then "Hours and earnings" (current and YTD hours and amounts), "Taxes" and, when there are any, "Deductions" and
+   "Other payments (not taxed)". The company's own name is shown, never another payroll provider's name or logo. */
+function drawWgStub(doc,er,ee,s,c){
+  var L=40,R=572, ink=[25,25,25], grey=[90,90,90], line=[225,225,225], band=[247,247,247], head=[243,243,243];
+  function f(st,sz,col){ doc.setFont("helvetica",st); doc.setFontSize(sz-0.5); doc.setTextColor.apply(doc,col||ink); }
+  function t(x,y,str,al){ doc.text(String(str==null?"":str),x,y,al?{align:al}:undefined); }
+  function hl(x1,x2,y,col){ doc.setDrawColor.apply(doc,col||line); doc.setLineWidth(.6); doc.line(x1,y,x2,y); }
+  function box(x,y,w,h,col){ doc.setFillColor.apply(doc,col); doc.rect(x,y,w,h,"F"); }
+  var MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function dt(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||""); return m?MS[+m[2]-1]+" "+m[3]+", "+m[1]:""; }
+  var nz=function(v){ return Math.abs(Number(v)||0)>=0.005; }, $m=function(v){ return "$"+money(v); };
+  var y=44;
+  // company
+  if(er.logo){ var lh=30, lw=Math.min(180,er.logo.w*lh/er.logo.h); if(lw===180) lh=er.logo.h*180/er.logo.w; doc.addImage(er.logo.data,"PNG",L,y-8,lw,lh); y+=lh+6; f("normal",11.5); t(L,y,fit(doc,(er.name||"Employer")+" Paystubs",330)); }
+  else { f("bold",17); t(L,y+6,fit(doc,er.name||"Employer",330)); y+=24; f("normal",11.5); t(L,y,"Paystubs"); }
+  f("normal",8.5); [er.addr1,er.addr2].filter(Boolean).forEach(function(l,i){ t(L,y+14+i*12,fit(doc,l,330)); });
+  f("normal",8.5); t(R,44,"Pay period: "+dt(s.start)+" to "+dt(s.end),"right"); t(R,57,"Pay date: "+dt(s.payDate),"right");
+  if(s.revised){ f("bold",10); t(R,72,"REVISED","right"); }
+  y+=14+2*12+28;
+  // employee
+  f("normal",11.5); t(L,y,fit(doc,ee.lf||ee.name||"Employee",330));
+  f("normal",8.5); t(L,y+13,fit(doc,[ee.addr1,ee.addr2].filter(Boolean).join(", "),330));
+  var ty=y+22, cx=[L,L+115,L+245,L+345];
+  hl(L,cx[3],ty);
+  f("normal",9.5); t(cx[0]+4,ty+16,"Job title"); t(cx[1]+4,ty+16,"Department"); t(cx[2]-4+4,ty+16,"Pay rate");
+  hl(L,cx[1]-6,ty+26); hl(cx[1],cx[2]-10,ty+26); hl(cx[2]-4,cx[3],ty+26);
+  f("normal",8.5); t(cx[0]+4,ty+42,fit(doc,ee.position||"",105)); t(cx[2],ty+42,fit(doc,ee.rateText||"",cx[3]-cx[2]));
+  var vx=L+362, v=c.vac||{};
+  f("normal",8.5); t(vx,ty+10,"Vacation earned"); t(vx,ty+26,$m(v.earned||0)); t(vx,ty+52,"Vacation balance"); t(vx,ty+68,$m(v.owed||0));
+  f("bold",9); t(R,ty+10,"Net pay: "+$m(c.net),"right");
+  y=ty+100;
+  // tables
+  function section(title){ box(L,y,R-L,24,band); f("normal",11); t(L,y+17,title); y+=28; }
+  function header(cols){ box(L,y,R-L,17,head); f("bold",9); cols.forEach(function(c2){ t(c2[0],y+12,c2[1],c2[2]); }); y+=17; hl(L,R,y); }
+  function row(cells,wrapW){ f("normal",8.5); var lines=doc.splitTextToSize(String(cells[0][1]||""),wrapW||120).slice(0,2), h=lines.length>1?24:17;
+    lines.forEach(function(l,i){ t(cells[0][0],y+12+i*10,l); }); cells.slice(1).forEach(function(c2){ t(c2[0],y+12+(h>17?5:0),c2[1],c2[2]); }); y+=h; hl(L,R,y); }
+  function total(cells){ var cw=[[L,L+125],[L+128,L+248],[L+252,R-L]]; box(L,y+1,R-L,17,[252,252,252]); f("normal",8.5); cells.forEach(function(c2){ t(c2[0],y+13,c2[1],c2[2]); }); y+=19; hl(L,R,y,[205,205,205]); y+=26; }
+  var E={d:L+2,j:L+135,ch:L+300,ca:L+372,yh:L+452,ya:R-2};
+  section("Hours and earnings");
+  header([[E.d,"Description"],[E.j,"Job/Dept"],[E.ch,"Current hours","right"],[E.ca,"Current amount","right"],[E.yh,"YTD hours","right"],[E.ya,"YTD amount","right"]]);
+  var earn=c.pay.filter(function(r){ return !r.nt&&(nz(r.ytd)||r.always); }), hc=0, hy=0;
+  earn.forEach(function(r){ var d=r.desc; if(r.rate!=null&&r.hours!=null&&!r.carried) d+=" (rate: "+(Math.round(r.rate*100)/100)+"/hr)"; else if(r.pct!=null) d+=" ("+r2(r.pct)+"%)";
+    var showH=r.hours!=null&&!r.carried; if(showH) hc+=N(r.hours); if(r.yh!=null) hy+=N(r.yh);
+    row([[E.d,d],[E.j,ee.dept||""],[E.ch,showH?hrs(r.hours):(r.carried?"":"0"),"right"],[E.ca,r.carried?"$0.00":$m(r.amt),"right"],[E.yh,r.yh!=null?hrs(r.yh):"","right"],[E.ya,$m(r.ytd),"right"]],125); });
+  total([[E.d,"Total"],[E.ch,hrs(r2(hc)),"right"],[E.ca,$m(c.grossPay),"right"],[E.yh,hy?hrs(r2(hy)):"","right"],[E.ya,$m(c.grossPayYtd),"right"]]);
+  var T={d:L+2,c:L+372,y:R-2};
+  section("Taxes");
+  header([[T.d,"Description"],[T.c,"Current employee amount","right"],[T.y,"YTD employee amount","right"]]);
+  var tx=[["Income Tax (federal and provincial)",c.tax.it],["Employment Insurance (EI)",c.tax.ei],[c.qc?"Quebec Pension Plan (QPP)":"Canada Pension Plan (CPP)",c.tax.cpp]];
+  if(nz(c.tax.cpp2.ytd)) tx.push(["CPP2 (second additional)",c.tax.cpp2]);
+  tx.forEach(function(p){ row([[T.d,p[0]],[T.c,$m(p[1].cur),"right"],[T.y,$m(p[1].ytd),"right"]],300); });
+  total([[T.d,"Total"],[T.c,$m(c.taxCur),"right"],[T.y,$m(c.taxYtd),"right"]]);
+  var dd=(c.ded||[]).filter(function(d){ return nz(d.ytd); });
+  if(dd.length){ section("Deductions"); header([[T.d,"Description"],[T.c,"Current employee amount","right"],[T.y,"YTD employee amount","right"]]);
+    dd.forEach(function(d){ row([[T.d,d.desc],[T.c,$m(d.amt),"right"],[T.y,$m(d.ytd),"right"]],300); });
+    total([[T.d,"Total"],[T.c,$m(c.dedCur),"right"],[T.y,$m(c.dedYtd),"right"]]); }
+  var nt=c.pay.filter(function(r){ return r.nt&&(nz(r.ytd)||nz(r.amt)||r.always); });
+  if(nt.length){ section("Other payments (not taxed)"); header([[T.d,"Description"],[T.c,"Current amount","right"],[T.y,"YTD amount","right"]]);
+    nt.forEach(function(r){ row([[T.d,r.desc],[T.c,r.carried?"$0.00":$m(r.amt),"right"],[T.y,r.ytdBlank?"":$m(r.ytd),"right"]],300); }); y+=26; }
+  if(s.memo){ f("italic",8.5,grey); doc.splitTextToSize(s.memo,R-L).slice(0,4).forEach(function(l,i){ t(L,y+i*11,l); }); }
+}
+
 /* ===================== Payroll Centre UI ===================== */
 var jsPDFReady=(function(){ var bin=atob(document.getElementById("jspdf-b64").textContent.trim()), b=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i);
   return new Promise(function(res,rej){ var s=document.createElement("script"); s.src=URL.createObjectURL(new Blob([b],{type:"text/javascript"})); s.onload=function(){res(window.jspdf.jsPDF);}; s.onerror=rej; document.head.appendChild(s); }); })();
@@ -2523,8 +2594,8 @@ function loanBalance(co,emp,payDate,cur){ var bal=0; (co.runs||[]).forEach(funct
 function stubParts(co,emp,per,r){
   var y=r.ytd||ytdAt(co,emp,per), yt=function(k){ return r2(N(y[k])+N(r[k])); };
   var pay=[];
-  pay.push({desc:r.hourly?"Regular Pay":"Salary",hours:r.reghrs,rate:r.hourly?r.rate:r.hreq,pct:null,amt:r.reg,ytd:yt("reg")});
-  if(r.ot||N(y.ot)) pay.push({desc:"Overtime",hours:r.othrs||null,rate:r.othrs?r2(r.hreq*OT_MULT):null,pct:null,amt:r.ot,ytd:yt("ot"),carried:!r.ot});
+  pay.push({desc:r.hourly?"Regular Pay":"Salary",hours:r.reghrs,rate:r.hourly?r.rate:r.hreq,pct:null,amt:r.reg,ytd:yt("reg"),yh:r2(N(y.reghrs)+N(r.reghrs))});
+  if(r.ot||N(y.ot)) pay.push({desc:"Overtime",hours:r.othrs||null,rate:r.othrs?r2(r.hreq*OT_MULT):null,pct:null,amt:r.ot,ytd:yt("ot"),carried:!r.ot,yh:r2(N(y.othrs)+N(r.othrs))});
   if(r.hol||N(y.hol)) pay.push({desc:"Stat Holiday Pay",hours:r.holHrs||null,rate:null,pct:null,amt:r.hol,ytd:yt("hol"),carried:!r.hol});
   if(r.sick||N(y.sick)) pay.push({desc:"Sick Pay",hours:r.sickHrs||null,rate:r.sick?r.hreq:null,pct:null,amt:r.sick,ytd:yt("sick"),carried:!r.sick});
   if(r.othpay||N(y.othpay)) pay.push({desc:"Other Hours",hours:r.othHrs||null,rate:r.othpay?r.hreq:null,pct:null,amt:r.othpay,ytd:yt("othpay"),carried:!r.othpay});
@@ -2562,8 +2633,9 @@ function ytdAt(co,emp,per){ return ytdFor(co,emp,{year:yearOf(per.payDate),payDa
 async function stubPdf(co,emp,per,r){
   var jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), parts=stubParts(co,emp,per,r);
   /* each company chooses its paystub layout on the Setup tab (owner FM, 2026-12-07) */
-  (co.stubStyle==="cheque"?drawChequeStub:drawStub)(doc,{name:co.name,addr1:co.addr1,addr2:co.addr2,phone:co.phone,email:"",bn:co.bn,accent:co.accent||"#2f5496",logo:co.logo||null},
-    {name:empName(emp),addr1:emp.addr1,addr2:emp.addr2,freq:co.freq,position:emp.position,eid:emp.id},parts.s,parts.c);
+  (co.stubStyle==="cheque"?drawChequeStub:co.stubStyle==="wg"?drawWgStub:drawStub)(doc,{name:co.name,addr1:co.addr1,addr2:co.addr2,phone:co.phone,email:"",bn:co.bn,accent:co.accent||"#2f5496",logo:co.logo||null},
+    {name:empName(emp),lf:[emp.last,emp.first].filter(Boolean).join(", "),addr1:emp.addr1,addr2:emp.addr2,freq:co.freq,position:emp.position,eid:emp.id,
+      rateText:emp.ptype==="Salary"?"$"+money(emp.rate)+" per year":"$"+money(emp.rate)+" per hour"},parts.s,parts.c);
   return new Uint8Array(doc.output("arraybuffer"));
 }
 function stubName(co,emp,per){ return per.payDate+" - "+clean(empName(emp))+" - Pay Stub"+(per.rev&&per.rev.ids.indexOf(emp.id)>=0?" (Revised)":"")+".pdf"; }
@@ -3381,20 +3453,31 @@ async function flushMail(){
 async function putOutbox(row){
   var ex=await portalApi.q(function(c){ return c.from("mail_outbox").select("id,status,rev,subject,body_text,send_at,to_addrs,cc_addrs").eq("dedupe",row.dedupe); });
   if(ex&&ex.length){
-    var e=ex[0]; if(e.status!=="scheduled"&&e.status!=="error") return;
+    var e=ex[0]; if(e.status!=="scheduled"&&e.status!=="error"&&e.status!=="turnedoff") return;
     if(e.status==="scheduled"&&e.subject===row.subject&&e.body_text===row.body_text&&new Date(e.send_at).getTime()===new Date(row.send_at).getTime()&&String(e.to_addrs)===String(row.to_addrs)&&String(e.cc_addrs)===String(row.cc_addrs)) return;
     await portalApi.q(function(c){ return c.from("mail_outbox").update(Object.assign({},row,{rev:ex[0].rev+1,status:"scheduled",attempts:0,error:null,updated_at:new Date().toISOString()})).eq("id",ex[0].id); });
   } else await portalApi.q(function(c){ return c.from("mail_outbox").insert(row); });
 }
 
+/* Automatic reminders and PD7As are OFF for every company until they are set up on its Setup tab: who gets them and
+   when (owner FM, 2026-12-08: "the default, don't send the reminder, unless we do the setup for the reminder and when
+   and to whom"; existing companies too: "Turn all off"; "if the reminder is on, always the PD7A is on"). */
+function autoOn(co){ return !!(co&&co.autoMail===true&&okEmail(co.remTo)); }
+function remDaysOf(co){ return co.remDays!==""&&co.remDays!=null?N(co.remDays):N(S("remindDays")); }
+/* reminders already queued for a company that is now off are cancelled, so nothing goes out */
+async function cancelOffReminders(){
+  var off=portalCos().filter(function(c){ return !autoOn(c); }).map(function(c){ return c.id; }); if(!off.length) return;
+  await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"turnedoff",updated_at:new Date().toISOString()}).in("company_id",off).eq("status","scheduled").in("kind",["reminder","followup"]); });
+}
+
 /* reminders for the open period: one on the reminder day, one on the deadline morning */
 async function scheduleReminders(co,per){
-  if(S("autoRem")!=="1"||!mailOn()||co.noAutoMail||!okEmail(co.contactEmail)||!S("portalUrl")) return;
+  if(S("autoRem")!=="1"||!mailOn()||!autoOn(co)||!S("portalUrl")) return;
   var dl=deadline(co,per), now=new Date(), link=coLink(co);
   var map={company:co.name,contact:firstName(co.contact)||"there",start:longDate(per.start),end:longDate(per.end),paydate:longDate(per.payDate),deadline:longDate(dl),firm:S("firm"),link:link,access:accessText(co)};
-  var first=at9(addDays(dl,-N(S("remindDays"))));
+  var first=at9(addDays(dl,-remDaysOf(co)));
   var last=at9(dl), rows=[];
-  var mk=function(kind,when,subj,bodyT){ var body=fillTpl(bodyT,map); return {dedupe:kind+":"+co.id+":"+per.payDate,company_id:co.id,pay_date:per.payDate,kind:kind,send_at:when.toISOString(),from_addr:fromAddr(),reply_to:emails(S("firmEmail"))[0]||null,to_addrs:emails(co.contactEmail),cc_addrs:emails(co.cc),subject:fillTpl(subj,map),body_text:body,body_html:emlHtml(body,link,"Enter payroll for "+co.name),attachments:[]}; };
+  var mk=function(kind,when,subj,bodyT){ var body=fillTpl(bodyT,map); return {dedupe:kind+":"+co.id+":"+per.payDate,company_id:co.id,pay_date:per.payDate,kind:kind,send_at:when.toISOString(),from_addr:fromAddr(),reply_to:emails(S("firmEmail"))[0]||null,to_addrs:emails(co.remTo),cc_addrs:emails(co.cc),subject:fillTpl(subj,map),body_text:body,body_html:emlHtml(body,link,"Enter payroll for "+co.name),attachments:[]}; };
   rows.push(mk("reminder",first,S("remSubjP"),S("remBodyP")));
   if(last.getTime()-first.getTime()>6*3600e3&&last>now) rows.push(mk("followup",last,S("fupSubj"),S("fupBody")));
   for(var i=0;i<rows.length;i++) await putOutbox(rows[i]);
@@ -3413,8 +3496,9 @@ function monthComplete(co,payDate){
 async function maybePd7a(co,payDate,force){
   if(!force&&S("autoPd7a")!=="1") return null;
   if(!force&&!monthComplete(co,payDate)) return null;
-  if(co.noAutoMail&&!force) return null;
-  if(!okEmail(co.contactEmail)) return "no contact email on the Setup tab";
+  if(!autoOn(co)&&!force) return null;
+  var pdTo=okEmail(co.remTo)?co.remTo:co.contactEmail;
+  if(!okEmail(pdTo)) return "no contact email on the Setup tab";
   if(!okEmail(S("mailFrom"))) return "automatic emails are not set up (Settings)";
   var y=yearOf(payDate), m=monthOf(payDate), ym=y+"-"+p2(m), t=monthRemit(co,y,m); if(!t.runs) return null;
   co.pd7aSent=co.pd7aSent||{}; var prev=co.pd7aSent[ym];
@@ -3424,7 +3508,7 @@ async function maybePd7a(co,payDate,force){
   var body=fillTpl(S("pdBody"),map); if(revised) body="This replaces the PD7A we sent on "+longDate(String(prev.at).slice(0,10))+" (previous amount "+m$(prev.total)+"). The payroll for "+map.month+" was corrected.\n\n"+body;
   var pdf=await pd7aPdf(co,y,m), fname="PD7A_"+y+"_"+p2(m)+"_"+MONTHS[m-1]+"_"+clean(co.name).replace(/\.+$/,"")+".pdf";
   queueMail({dedupe:"pd7a:"+co.id+":"+ym+":"+n,company_id:co.id,pay_date:null,kind:"pd7a",send_at:new Date().toISOString(),from_addr:fromAddr(),reply_to:emails(S("firmEmail"))[0]||null,
-    to_addrs:emails(co.contactEmail),cc_addrs:emails(co.cc),subject:(revised?"REVISED: ":"")+fillTpl(S("pdSubj"),map),body_text:body,body_html:emlHtml(body,"",""),attachments:[{filename:fname,content:b64(pdf)}]});
+    to_addrs:emails(pdTo),cc_addrs:emails(co.cc),subject:(revised?"REVISED: ":"")+fillTpl(S("pdSubj"),map),body_text:body,body_html:emlHtml(body,"",""),attachments:[{filename:fname,content:b64(pdf)}]});
   co.pd7aSent[ym]={total:t.total,gross:t.gross,at:new Date().toISOString(),n:n};
   persist();
   try{ if(await portalApi.session()) await flushMail(); }catch(e){ console.error(e); }
@@ -3445,6 +3529,7 @@ portalSync=async function(quiet){
   var out=await _portalSync(quiet);
   try{
     await flushMail();
+    await cancelOffReminders();
     if(mailOn()&&S("autoRem")==="1") for(var i=0;i<portalCos().length;i++){ var co=portalCos()[i], per=(co.firstStart&&co.firstPay)?nextPeriod(co):null; if(!per||(out.behind&&out.behind.indexOf(co.id)>=0)) continue; var st=runStatus(co,per); if(["approved","paid","submitted"].indexOf(st)>=0) continue; await scheduleReminders(co,per); }
     await persistNow();
   }catch(e){ console.error(e); out.mailErr=e.message; }
@@ -3556,15 +3641,25 @@ async function mailStatus(){
     var sent=rows.filter(function(r){return r.status==="sent";}).length;
     el.innerHTML=(st.key&&st.cron&&okEmail(S("mailFrom"))?'<span class="pill ok">Connected</span> <span class="sub">Sending from '+esc(st.sender||S("mailFrom"))+". Supabase checks every minute and sends what is due, even when this computer is off.</span>"+(sent?"":' <span class="pill idle">Send a test email to confirm</span>'):'<span class="pill warn">Not finished</span> <span class="sub">'+(!st.key?"Microsoft connection missing (step 4). ":"")+(!st.cron?"Schedule missing (step 4). ":"")+(!okEmail(S("mailFrom"))?"Enter the mailbox that sends. ":"")+"</span>")+(codeLogin()&&!st.login?' <span class="pill warn">Client sign-in by code needs step 4</span>':"")+(errs?' <span class="pill warn">'+errs+" failed</span>":"");
     var cn=function(id){ var c=store.companies.find(function(x){return x.id===id;}); return c?c.name:""; };
-    tb.innerHTML=rows.length?rows.map(function(r){ var when=new Date(r.sent_at||r.send_at).toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"}); var rs=r.status||"scheduled", lab={scheduled:["Scheduled","idle"],sending:["Sending","info"],sent:["Sent","ok"],skipped:["Not needed (payroll received)","idle"],error:["Failed","warn"],cancelled:["Cancelled (company archived)","idle"]}[rs]||[rs,"idle"];
+    tb.innerHTML=rows.length?rows.map(function(r){ var when=new Date(r.sent_at||r.send_at).toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"}); var rs=r.status||"scheduled", lab={scheduled:["Scheduled","idle"],sending:["Sending","info"],sent:["Sent","ok"],skipped:["Not needed (payroll received)","idle"],error:["Failed","warn"],cancelled:["Cancelled (company archived)","idle"],turnedoff:["Cancelled (reminders off for this company)","idle"]}[rs]||[rs,"idle"];
       return "<tr><td>"+esc(when)+"</td><td>"+esc(cn(r.company_id))+"</td><td>"+esc(KIND[r.kind]||r.kind)+'</td><td class="sub">'+esc((r.to_addrs||[]).join(", "))+'</td><td><span class="pill '+lab[1]+'">'+lab[0]+"</span>"+(r.error?'<div class="sub">'+esc(msHint(r.error))+"</div>":"")+"</td></tr>"; }).join(""):'<tr><td colspan="5" class="empty">No automatic emails yet.</td></tr>';
   }catch(e){ el.innerHTML='<span class="pill warn">Could not check</span> <span class="sub">'+esc(e.message)+"</span>"; }
 }
 
-/* company setup: opt out per company */
-$("cs-noAutoMail").addEventListener("change",function(){ var co=CO(); co.noAutoMail=this.checked; persist(); });
+/* company setup: automatic reminders and PD7As, off until set up (owner FM, 2026-12-08) */
+function autoPaint(co){ var on=co.autoMail===true; $("cs-autoMail").checked=on; $("cs-autoBox").hidden=!on; $("cs-autoOff").hidden=on;
+  if(document.activeElement!==$("cs-remTo")) $("cs-remTo").value=co.remTo||""; if(document.activeElement!==$("cs-remDays")) $("cs-remDays").value=co.remDays!=null?co.remDays:"";
+  var n=$("cs-autoNote");
+  if(on&&!okEmail(co.remTo)){ n.className="bad-t"; n.textContent="Add who gets them (a valid email). Nothing is sent until then."; }
+  else if(on){ n.className="sub"; n.textContent="Reminder "+remDaysOf(co)+" day"+(remDaysOf(co)===1?"":"s")+" before the client deadline, a second one on the deadline morning, and the PD7A when the month's payroll is finished."+(S("autoRem")!=="1"||S("autoPd7a")!=="1"?" (Also on in Settings: "+[S("autoRem")!=="1"?"Send payroll reminders automatically":"",S("autoPd7a")!=="1"?"PD7A emails":""].filter(Boolean).join(", ")+".)":""); }
+  else n.textContent=""; }
+$("cs-autoMail").addEventListener("change",function(){ var co=CO(); co.autoMail=this.checked;
+  if(this.checked){ if(!co.remTo&&okEmail(co.contactEmail)) co.remTo=co.contactEmail; if(co.remDays==null||co.remDays==="") co.remDays=String(N(S("remindDays"))); }
+  persist(); autoPaint(co); });
+$("cs-remTo").addEventListener("change",function(){ var co=CO(); co.remTo=emails(this.value).join("; "); this.value=co.remTo; persist(); autoPaint(co); });
+$("cs-remDays").addEventListener("change",function(){ var co=CO(), v=String(this.value).trim(); if(v!==""&&(!/^\d+$/.test(v)||N(v)>60)){ alert("Days before the deadline: a whole number from 0 to 60."); this.value=co.remDays||""; return; } co.remDays=v; persist(); autoPaint(co); });
 var _renderSetup2=renderSetup;
-renderSetup=function(){ _renderSetup2(); $("cs-noAutoMail").checked=!!CO().noAutoMail; };
+renderSetup=function(){ _renderSetup2(); autoPaint(CO()); };
 
 /* remittances tab: show when each PD7A was emailed, and let you send one by hand */
 var _renderRemit=renderRemit;
@@ -3575,6 +3670,7 @@ renderRemit=function(){ _renderRemit(); var co=CO(), y=N($("rem-year").value), s
 $("rem-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-pd7amail]"); if(!b) return; var co=CO(), y=N($("rem-year").value), m=+b.dataset.pd7amail;
   if(!confirm("Email the "+MONTHS[m-1]+" "+y+" PD7A to "+(co.contactEmail||"the company contact")+" now?")) return;
   var r=await maybePd7a(co,y+"-"+p2(m)+"-01",true); if(typeof r==="string"){ alert("Not sent: "+r); return; } msg("PD7A queued: it goes out within a minute.","ok"); renderRemit(); });
+if(window.__pc){ window.__pc.portalSync=function(q){ return portalSync(q); }; window.__pc.maybePd7a=function(co,pd,f){ return maybePd7a(co,pd,f); }; } /* for the browser tests */
 
 /* ===================== CLIENT DOCUMENTS: pay stubs and PD7As in the client portal ===================== */
 var docsBusy=false, docsOff=false;
@@ -4153,7 +4249,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="e7cdde0d578f";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="702eba3971c7";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
