@@ -123,6 +123,13 @@ select.addh{width:auto!important;font-size:12px;padding:4px 6px!important;min-he
 .kv{display:flex;flex-wrap:wrap;gap:10px}.kv>div{border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:130px}.kv span{display:block;font-size:11px;color:var(--muted)}.kv b{font-size:15px}
 tr.archived td{opacity:.7}
 
+/* emails waiting for approval */
+.appr{border-top:1px solid var(--line);padding:10px 0}
+.appr:first-child{border-top:0}
+.appr-h{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.appr-b{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.appr-b pre{white-space:pre-wrap;font:inherit;margin:8px 0 0}
+
 /* Page pieces in the CRM look (owner, 2026-12-07). */
 :root{--info:#2f6fb3;--info-bg:#e6eef8}
 @media (prefers-color-scheme:dark){:root{--info:#82b2e6;--info-bg:#1c2a3b}}
@@ -228,6 +235,10 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div class="kpi"><span>Approved, paystubs not generated</span><b id="k-app">0</b></div>
       <div class="kpi"><span id="k-remit-l">CRA remittances last month</span><b id="k-remit">$0.00</b></div>
     </div>
+    <div class="panel" id="dash-appr" style="margin-top:14px" hidden>
+      <div class="phead"><strong>Emails to approve (<span id="dash-appr-n">0</span>)</strong><span class="sub">No email goes to a client until someone here approves it.</span></div>
+      <div id="dash-appr-list"></div>
+    </div>
     <div class="panel" style="margin-top:14px">
       <div class="phead"><strong>Companies</strong>
         <div class="actions right"><span class="sub" id="dash-sync-st"></span><label class="ck" style="font-size:13px!important"><input type="checkbox" id="dash-showarch"> Show archived (<span id="dash-narch">0</span>)</label><button type="button" class="ghost sm" id="dash-sync">Check now</button><button type="button" class="ghost sm" id="dash-archive" title="One ZIP with a folder per company: payroll file (Excel), backup, every paystub and every PD7A">Archive all companies (ZIP)</button><button type="button" class="linkbtn" id="dash-import">Import Excel (backup)…</button><button type="button" class="ghost sm" id="dash-rem-btn">Prepare reminder emails</button><button type="button" class="sm" id="dash-add">Add company</button></div></div>
@@ -250,7 +261,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
         <p class="sub" id="run-mvnote" style="margin:8px 0 0">CRA counts a pay in the year of its pay date. Example: a pay of Dec 16 to Dec 31 paid on Dec 31 is in that year's T4 and December PD7A.</p>
       </div>
       <div class="actions" id="run-acts" style="margin-bottom:10px">
-        <button type="button" class="ghost sm" id="run-remind">Prepare reminder email</button>
+        <button type="button" class="ghost sm" id="run-remind" title="Opens the pay period chosen above on the client portal and emails the client the link">Send to client to fill hours</button>
         <button type="button" class="linkbtn" id="run-sheet" title="Only for a client who cannot use the portal">Excel sheet (backup)</button>
         <button type="button" class="linkbtn" id="run-import">Import Excel (backup)…</button>
         <button type="button" class="ghost sm" id="run-repeat" title="Use the same hours and amounts for the next pay periods, then approve them all">Same for the next pay periods…</button>
@@ -262,6 +273,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
         </div>
       </div>
       <div id="run-rep" class="subbox" hidden></div>
+      <div id="run-appr" class="subbox corr" hidden><b>Email waiting for your approval</b><div class="sub">It goes to the client only after you click Approve and send.</div><div id="run-appr-list"></div></div>
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
       <div class="remit" id="run-remit"></div>
@@ -451,7 +463,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
         <label class="ck"><input type="checkbox" id="st-autoRem" style="width:auto"> Send payroll reminders automatically</label>
         <label class="ck"><input type="checkbox" id="st-autoPd7a" style="width:auto"> Email the PD7A to the client when the month's last pay run is finished</label>
         <label class="ck"><input type="checkbox" id="st-autoSendStubs" style="width:auto"> Email the paystubs automatically as soon as I approve a pay run</label></div>
-      <div class="sub" style="margin-bottom:10px">A reminder goes out at 9:00 a.m. on the reminder day (the "Remind clients" days before the deadline, set above), and a second one on the deadline morning if payroll still isn't in. Both stop as soon as the client submits. The PD7A goes only to the client (the company contact and its Cc). A corrected month sends a REVISED PD7A.</div>
+      <div class="sub" style="margin-bottom:10px"><b>No email goes to a client until someone here approves it</b> under Emails to approve on the dashboard (paystubs go when you click Generate paystubs; sign-in codes go right away). A reminder goes out at 9:00 a.m. on the reminder day (the "Remind clients" days before the deadline, set above), and a second one on the deadline morning if payroll still isn't in. Both stop as soon as the client submits. The PD7A goes only to the client (the company contact and its Cc). A corrected month sends a REVISED PD7A.</div>
       <ol class="steps" style="margin:0 0 10px 18px;padding:0;line-height:1.7">
         <li>Sign in at <b>entra.microsoft.com</b> as a Microsoft 365 admin. Go to <b>App registrations › New registration</b>, name it <i>Payroll Centre</i>, keep "this organizational directory only" and click <b>Register</b>. Copy the <b>Application (client) ID</b> and <b>Directory (tenant) ID</b> into the boxes below.</li>
         <li>In the new app: <b>API permissions › Add a permission › Microsoft Graph › Application permissions</b>, tick <b>Mail.Send</b>, click <b>Add permissions</b>, then <b>Grant admin consent</b>.</li>
@@ -2222,6 +2234,13 @@ function nextPeriod(co){
   return cal.find(function(p){return p.payDate>=addDays(today(),-3);})||cal[cal.length-1];
 }
 function deadline(co,per){ var dd=co.deadlineDays!==""&&co.deadlineDays!=null?N(co.deadlineDays):N(S("deadlineDays")); return addDays(per.payDate,-dd); }
+/* A pay period picked on the Pay run tab and sent to the client ("Send to client to fill hours") is the one the client
+   portal shows until it is approved, paid or marked No payroll; then the portal goes back to the next pay period
+   (owner FM, 2026-12-08: "give me the option to choose a period and send to the client to fill the hours"). */
+function chosenPer(co){ if(!co||!co.portalPer) return null; var p=findPer(co,co.portalPer); return p&&["approved","paid","nopay"].indexOf(runStatus(co,p))<0?p:null; }
+function portalPer(co){ return chosenPer(co)||nextPeriod(co); }
+/* the client deadline for a sent period whose usual deadline is past: 2 days from the day it was sent */
+function portalDeadline(co,per){ return co.portalPer===per.payDate&&co.portalDl?co.portalDl:deadline(co,per); }
 function runStatus(co,per){ var r=per&&runFor(co,per); return r?r.status:"open"; }
 var STATUS={open:["Waiting for client","idle"],reminded:["Reminder sent","warn"],submitted:["Submitted: review","info"],approved:["Approved","ok"],paid:["Paid","ok"],nopay:["No payroll","idle"]};
 function statusOf(co,per){ var r=per&&runFor(co,per); if(!r) return "open"; if(r.status==="open"&&r.remindedAt) return "reminded"; return r.status; }
@@ -2431,10 +2450,11 @@ function renderRun(){
   var per=curPer(co); view.per=per.payDate;
   $("run-sel").innerHTML=pl.list.map(function(p){ var st=statusOf(co,p); return '<option value="'+p.payDate+'"'+(p.payDate===per.payDate?" selected":"")+">#"+p.no+" · paid "+longDate(p.payDate)+" ("+periodText(p.start,p.end,"–")+") · "+STATUS[st][0]+(pl.nxt&&p.payDate===pl.nxt.payDate?" · next":"")+"</option>"; }).join("");
   var run=runFor(co,per), st=statusOf(co,per), locked=run&&(run.status==="approved"||run.status==="paid"||run.status==="nopay");
-  $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">Client deadline '+longDate(deadline(co,per))+" · CRA due "+longDate(dueDate(co,per.payDate))+"</span>"+(locked?"":' <button type="button" class="linkbtn" data-mvdate="1">Change pay date</button>')+(per.usual?'<div class="sub" style="margin-top:4px">Pay date moved from '+longDate(per.usual)+" (usual date).</div>":"");
+  $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">Client deadline '+longDate(portalDeadline(co,per))+" · CRA due "+longDate(dueDate(co,per.payDate))+"</span>"+(locked?"":' <button type="button" class="linkbtn" data-mvdate="1">Change pay date</button>')+(per.usual?'<div class="sub" style="margin-top:4px">Pay date moved from '+longDate(per.usual)+" (usual date).</div>":"");
   if(!RATES[yearOf(per.payDate)]) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates. Get the updated Payroll Centre before approving.</div>';
   $("run-approve").hidden=!!locked; $("run-unapprove").hidden=!(run&&run.status==="approved");
-  $("run-nopay").hidden=!!locked||!!(run&&run.correcting); $("run-remind").hidden=!!(run&&run.status==="nopay"); $("run-nopayundo").hidden=!(run&&run.status==="nopay");
+  $("run-nopay").hidden=!!locked||!!(run&&run.correcting); $("run-remind").hidden=!!locked; $("run-nopayundo").hidden=!(run&&run.status==="nopay");
+  var cp=chosenPer(co); if(cp&&cp.payDate===per.payDate) $("run-pill").innerHTML+='<div class="sub" style="margin-top:4px">Open for the client to fill the hours: the client portal shows this pay period (submit by '+longDate(portalDeadline(co,per))+') until you approve it.</div>';
   if(run&&run.status==="nopay") $("run-pill").innerHTML+='<div class="sub" style="margin-top:4px">No payroll this period'+(run.noPay&&run.noPay.reason?": "+esc(run.noPay.reason):"")+'. No paystubs, nothing to CRA, no reminders.</div>';
   $("run-gen").hidden=!(run&&run.status==="approved"); $("run-reopen").hidden=!(run&&run.status==="paid");
   $("run-gen").textContent=run&&run.correcting?"Generate corrected paystubs":"Generate paystubs";
@@ -2471,7 +2491,7 @@ function renderRun(){
   var corr="";
   if(run&&run.correcting) corr='<div class="subbox corr"><b>Correcting this pay run</b> · '+esc(run.correcting.reason||"")+'<div class="sub">Change the hours or amounts below, then Approve and Generate. Only employees whose pay changes get a new paystub, marked REVISED. Until you generate, this run is left out of remittance (PD7A) and T4 totals. <button class="linkbtn" data-cancelcorr="1">Cancel the correction</button> (puts the original back)</div></div>';
   else if(run&&run.status==="paid"&&run.versions&&run.versions.length){ var lv=run.versions[run.versions.length-1], rv=run.revised||{}; corr='<div class="subbox sub"><b>Corrected</b> '+esc(new Date(lv.at).toLocaleString("en-CA"))+(lv.reason?" · "+esc(lv.reason):"")+(rv.names&&rv.names.length?" · revised paystubs for "+esc(rv.names.join(", ")):"")+(rv.removed&&rv.removed.length?" · removed: "+esc(rv.removed.join(", ")):"")+". The original version is kept in History.</div>"; }
-  $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"?'<div class="subbox sub">Reminder with the submission sheet prepared '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client.</div>":""));
+  $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"?'<div class="subbox sub">Sent to the client '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client to enter the hours.</div>":""));
 }
 $("run-sel").addEventListener("change",function(){ view.per=this.value; $("run-mv").hidden=true; renderRun(); });
 $("run-body").addEventListener("input",function(ev){ var t=ev.target, tr=t.closest("[data-emp]"); if(!tr||!t.dataset.k) return;
@@ -2489,7 +2509,17 @@ $("run-body").addEventListener("click",async function(ev){ var rm=ev.target.clos
   var bytes=await stubPdf(co,co.employees.find(function(e){return e.id===b.dataset.stub;}),run.status==="paid"?runPer(run):per,r); window.open(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),"_blank"); });
 $("run-sub").addEventListener("click",function(ev){ if(ev.target.closest("[data-cancelcorr]")){ cancelCorrection(); return; } var b=ev.target.closest("[data-undo]"); if(!b) return; var co=CO(), run=runFor(co,curPer(co)), c=run.submission.changes[+b.dataset.undo], e=co.employees.find(function(x){return x.id===c.empId;}); if(e){ e[c.field]=c.field==="active"?c.old!=="N":c.old; } c.undone=true; persist(); renderRun(); });
 $("run-sheet").addEventListener("click",function(){ var co=CO(), per=curPer(co), run=ensureRun(co,per); save(submissionWorkbook(co,run),clean(co.name)+" - Payroll "+per.payDate+".xlsx"); persist(); });
-$("run-remind").addEventListener("click",busy($("run-remind"),async function(){ var co=CO(), why=await sendReminder(co,curPer(co)); if(why!==true){ alert("No reminder prepared: "+why); return; } persist(); renderRun(); msg(typeof mailOn==="function"&&mailOn()?"Reminder emailed to "+co.contactEmail+" from "+S("mailFrom")+" (it goes out within a minute).":"Reminder email with the portal link saved to Downloads: open it to send.","ok"); }));
+$("run-remind").addEventListener("click",busy($("run-remind"),async function(){
+  var co=CO(), per=curPer(co); if(!per) return; var st=runStatus(co,per);
+  if(["approved","paid","nopay"].indexOf(st)>=0){ alert("This pay run is "+(st==="nopay"?"marked No payroll":"already "+st)+", so the client can't change it. Undo that first if the client needs to fill the hours."); return; }
+  var open=portalPer(co), what=periodText(per.start,per.end)+" (pay date "+longDate(per.payDate)+")";
+  if(!open||open.payDate!==per.payDate){
+    var dl=deadline(co,per); if(dl<addDays(today(),2)) dl=addDays(today(),2);
+    if(!confirm("Send "+what+" to the client to fill the hours?\n\n• The client portal shows this pay period"+(open?" instead of "+periodText(open.start,open.end):"")+" until you approve it, then it goes back to the next pay period.\n• The client is asked to submit by "+longDate(dl)+".")) return;
+    co.portalPer=per.payDate; co.portalDl=dl; persist();
+  }
+  var why=await sendReminder(co,per); if(why!==true){ alert("Not sent: "+why); renderRun(); return; }
+  persist(); renderRun(); msg(typeof mailOn==="function"&&mailOn()?"The client portal now shows "+what+". The email to "+co.contactEmail+" is ready: check it and click Approve and send (below).":"Email with the portal link for "+what+" saved to Downloads: open it to send.","ok"); }));
 $("run-import").addEventListener("click",function(){ $("imp-file").dataset.co=CO().id; $("imp-file").click(); });
 $("run-approve").addEventListener("click",function(){ var co=CO(), per=curPer(co), run=ensureRun(co,per), c=runCalc(co,run);
   var probs=c.rows.filter(function(r){ var e=co.employees.find(function(x){return x.id===r.empId;}); return empMissing(e).length; });
@@ -3297,7 +3327,8 @@ async function portalSync(quiet){
   var cos=portalCos().filter(function(c){ return !behind[c.id]; }), out={companies:cos.length,imported:[],skipped:[]};
   if(Object.keys(behind).length) out.behind=Object.keys(behind);
   for(var i=0;i<cos.length;i++){
-    var co=cos[i], per=(co.firstStart&&co.firstPay)?nextPeriod(co):null; coLink(co); if(!per) out.noSchedule=(out.noSchedule||[]).concat([co.name]);
+    var co=cos[i]; if(co.portalPer&&!chosenPer(co)){ delete co.portalPer; delete co.portalDl; }
+    var per=(co.firstStart&&co.firstPay)?portalPer(co):null; coLink(co); if(!per) out.noSchedule=(out.noSchedule||[]).concat([co.name]);
     await portalApi.q(function(c){ return c.from("companies").upsert({id:co.id,name:co.name,freq:co.freq,updated_at:new Date().toISOString()}); });
     if(codeLogin()) await portalApi.q(function(c){ return c.from("company_links").delete().eq("company_id",co.id); });
     else await portalApi.q(function(c){ return c.from("company_links").upsert({company_id:co.id,token:co.portalToken},{onConflict:"company_id"}); });
@@ -3332,7 +3363,7 @@ async function portalSync(quiet){
     }
     var open=per&&["approved","paid"].indexOf(runStatus(co,per))<0?per:null;
     await portalApi.q(function(c){ var q=c.from("periods").update({open:false}).eq("company_id",co.id); return open?q.neq("pay_date",open.payDate):q; });
-    if(open) await portalApi.q(function(c){ return c.from("periods").upsert({company_id:co.id,pay_date:open.payDate,start_date:open.start,end_date:open.end,deadline:deadline(co,open),open:true},{onConflict:"company_id,pay_date"}); });
+    if(open) await portalApi.q(function(c){ return c.from("periods").upsert({company_id:co.id,pay_date:open.payDate,start_date:open.start,end_date:open.end,deadline:portalDeadline(co,open),open:true},{onConflict:"company_id,pay_date"}); });
   }
   try{ if(S("firm")) await portalApi.q(function(c){ return c.from("app_settings").upsert([{key:"firm",value:S("firm")},{key:"portal_url",value:portalBase()}],{onConflict:"key"}); }); }catch(e){ /* table is created by the email setup script */ }
   try{ await portalPushArchive(); }catch(e){ console.error(e); }
@@ -3416,8 +3447,9 @@ sendReminder=async function(co,per){
   if(store.settings.cloud!=="1"&&portalReady()){ try{ var sh=await portalApi.q(function(c){ return c.from("pc_companies").select("id").limit(1); }); if(sh.length){ alert("This computer isn't using the office's shared records yet, so its reminder links may be out of date. Go to Settings › Turn on shared records first."); return "not on shared records"; } }catch(e){} }
   if(!portalReady()||!S("portalUrl")) return "the client portal is not set up yet (Settings > Client portal)";
   if(!okEmail(co.contactEmail)) return "no contact email on this company's Setup tab";
+  if(co.portalPer===per.payDate){ try{ await portalSync(true); }catch(e){ return "the client portal could not be updated first: "+e.message; } co=store.companies.find(function(c){ return c.id===co.id; })||co; }
   var run=ensureRun(co,per);
-  var map={company:co.name,contact:firstName(co.contact)||"there",start:longDate(per.start),end:longDate(per.end),paydate:longDate(per.payDate),deadline:longDate(deadline(co,per)),firm:S("firm"),link:coLink(co),access:accessText(co)};
+  var map={company:co.name,contact:firstName(co.contact)||"there",start:longDate(per.start),end:longDate(per.end),paydate:longDate(per.payDate),deadline:longDate(portalDeadline(co,per)),firm:S("firm"),link:coLink(co),access:accessText(co)};
   var body=fillTpl(S("remBodyP"),map);
   save(await buildEml(co.contactEmail,co.cc,fillTpl(S("remSubjP"),map),body,[],emlHtml(body,map.link,"Enter payroll for "+co.name)),"Reminder - "+clean(co.name)+" - "+per.payDate+".eml");
   run.remindedAt=new Date().toISOString(); run.log.push({at:run.remindedAt,what:"Reminder (portal link) prepared"});
@@ -3475,13 +3507,19 @@ async function flushMail(){
   for(var i=0;i<q.length;i++){ await putOutbox(q[i]); done++; }
   store.mailQueue=[]; await persistNow(); return done;
 }
+/* No email goes to a client until someone in the office approves it (owner FM, 2026-12-08: "i don't want any email to
+   be sent to client without our approval"; all client emails: reminders, deadline-day reminders, PD7As and "Send to
+   client"). They wait as "approval", which the Supabase sender never sends; Approve makes them "scheduled".
+   Paystubs (sent when you click Generate paystubs) and portal sign-in codes are not held. */
+var NEEDS_OK={reminder:1,followup:1,pd7a:1};
 /* insert or refresh one email; never re-sends one already sent unless it is new (new dedupe key) */
 async function putOutbox(row){
+  var hold=!!NEEDS_OK[row.kind]; row=Object.assign({},row,{status:hold?"approval":"scheduled"});
   var ex=await portalApi.q(function(c){ return c.from("mail_outbox").select("id,status,rev,subject,body_text,send_at,to_addrs,cc_addrs").eq("dedupe",row.dedupe); });
   if(ex&&ex.length){
-    var e=ex[0]; if(e.status!=="scheduled"&&e.status!=="error"&&e.status!=="turnedoff") return;
-    if(e.status==="scheduled"&&e.subject===row.subject&&e.body_text===row.body_text&&new Date(e.send_at).getTime()===new Date(row.send_at).getTime()&&String(e.to_addrs)===String(row.to_addrs)&&String(e.cc_addrs)===String(row.cc_addrs)) return;
-    await portalApi.q(function(c){ return c.from("mail_outbox").update(Object.assign({},row,{rev:ex[0].rev+1,status:"scheduled",attempts:0,error:null,updated_at:new Date().toISOString()})).eq("id",ex[0].id); });
+    var e=ex[0]; if(["scheduled","error","turnedoff","replaced","approval"].indexOf(e.status)<0) return;
+    if((e.status==="scheduled"||e.status==="approval")&&e.subject===row.subject&&e.body_text===row.body_text&&new Date(e.send_at).getTime()===new Date(row.send_at).getTime()&&String(e.to_addrs)===String(row.to_addrs)&&String(e.cc_addrs)===String(row.cc_addrs)) return;
+    await portalApi.q(function(c){ return c.from("mail_outbox").update(Object.assign({},row,{rev:ex[0].rev+1,attempts:0,error:null,updated_at:new Date().toISOString()})).eq("id",ex[0].id); });
   } else await portalApi.q(function(c){ return c.from("mail_outbox").insert(row); });
 }
 
@@ -3492,8 +3530,16 @@ function autoOn(co){ return !!(co&&co.autoMail===true&&okEmail(co.remTo)); }
 function remDaysOf(co){ return co.remDays!==""&&co.remDays!=null?N(co.remDays):N(S("remindDays")); }
 /* reminders already queued for a company that is now off are cancelled, so nothing goes out */
 async function cancelOffReminders(){
-  var off=portalCos().filter(function(c){ return !autoOn(c); }).map(function(c){ return c.id; }); if(!off.length) return;
-  await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"turnedoff",updated_at:new Date().toISOString()}).in("company_id",off).eq("status","scheduled").in("kind",["reminder","followup"]); });
+  var off=portalCos().filter(function(c){ return !autoOn(c); }).map(function(c){ return c.id; });
+  if(off.length) await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"turnedoff",updated_at:new Date().toISOString()}).in("company_id",off).in("status",["scheduled","approval"]).in("kind",["reminder","followup"]); });
+  /* a pay period sent to the client by hand is open on the portal instead: automatic reminders for another period stop */
+  var sent=portalCos().filter(function(c){ return chosenPer(c); });
+  for(var i=0;i<sent.length;i++){ var co=sent[i];
+    await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"replaced",updated_at:new Date().toISOString()}).eq("company_id",co.id).in("status",["scheduled","approval"]).in("kind",["reminder","followup"]).neq("pay_date",co.portalPer); }); }
+  /* reminders still waiting for approval when the client has already sent the payroll are not needed */
+  var wait=await portalApi.q(function(c){ return c.from("mail_outbox").select("id,company_id,pay_date").eq("status","approval").in("kind",["reminder","followup"]); })||[];
+  for(var j=0;j<wait.length;j++){ var w=wait[j], wc=store.companies.find(function(c){ return c.id===w.company_id; }), wp=wc&&w.pay_date&&findPer(wc,w.pay_date);
+    if(wp&&["submitted","approved","paid","nopay"].indexOf(runStatus(wc,wp))>=0) await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"skipped",updated_at:new Date().toISOString()}).eq("id",w.id).eq("status","approval"); }); }
 }
 
 /* reminders for the open period: one on the reminder day, one on the deadline morning */
@@ -3507,7 +3553,7 @@ async function scheduleReminders(co,per){
   rows.push(mk("reminder",first,S("remSubjP"),S("remBodyP")));
   if(last.getTime()-first.getTime()>6*3600e3&&last>now) rows.push(mk("followup",last,S("fupSubj"),S("fupBody")));
   for(var i=0;i<rows.length;i++) await putOutbox(rows[i]);
-  var run=ensureRun(co,per); if(!run.autoRemAt){ run.autoRemAt=first.toISOString(); run.log.push({at:new Date().toISOString(),what:"Automatic reminder scheduled for "+first.toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"})}); }
+  var run=ensureRun(co,per); if(!run.autoRemAt){ run.autoRemAt=first.toISOString(); run.log.push({at:new Date().toISOString(),what:"Automatic reminder prepared for "+first.toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"})+": it goes out only after it is approved (Emails to approve)"}); }
 }
 
 /* PD7A: when the last pay run with a pay date in the month is finished */
@@ -3545,7 +3591,7 @@ async function maybePd7a(co,payDate,force){
 $("run-gen").addEventListener("click",function(){
   var co=CO(), per=curPer(co);
   var wait=setInterval(async function(){ var run=runFor(co,per); if(!run||run.status!=="paid"||$("run-gen").disabled) return; clearInterval(wait);
-    try{ var r=await maybePd7a(co,run.payDate); if(r&&r.month) msg("PD7A for "+r.month+" ("+r.total+")"+(r.revised?" revised and":"")+" will be emailed to "+co.name+" automatically.","ok"); if(view.page==="co") render(); }catch(e){ console.error(e); } },400);
+    try{ var r=await maybePd7a(co,run.payDate); if(r&&r.month) msg("PD7A email for "+r.month+" ("+r.total+")"+(r.revised?" (revised)":"")+" is ready: approve it under Emails to approve to send it to "+co.name+".","ok"); if(view.page==="co") render(); }catch(e){ console.error(e); } },400);
   setTimeout(function(){ clearInterval(wait); },120000);
 });
 
@@ -3556,7 +3602,7 @@ portalSync=async function(quiet){
   try{
     await flushMail();
     await cancelOffReminders();
-    if(mailOn()&&S("autoRem")==="1") for(var i=0;i<portalCos().length;i++){ var co=portalCos()[i], per=(co.firstStart&&co.firstPay)?nextPeriod(co):null; if(!per||(out.behind&&out.behind.indexOf(co.id)>=0)) continue; var st=runStatus(co,per); if(["approved","paid","submitted"].indexOf(st)>=0) continue; await scheduleReminders(co,per); }
+    if(mailOn()&&S("autoRem")==="1") for(var i=0;i<portalCos().length;i++){ var co=portalCos()[i], per=(co.firstStart&&co.firstPay)?nextPeriod(co):null; if(!per||(out.behind&&out.behind.indexOf(co.id)>=0)) continue; var cp=chosenPer(co); if(cp&&cp.payDate!==per.payDate) continue; /* a period sent by hand is open instead: no automatic reminder */ var st=runStatus(co,per); if(["approved","paid","submitted"].indexOf(st)>=0) continue; await scheduleReminders(co,per); }
     await persistNow();
   }catch(e){ console.error(e); out.mailErr=e.message; }
   return out;
@@ -3573,11 +3619,11 @@ sendReminder=async function(co,per){
   co=store.companies.find(function(c){ return c.id===co.id; })||co;
   var op=await portalApi.q(function(c){ return c.from("periods").select("pay_date").eq("company_id",co.id).eq("pay_date",per.payDate).eq("open",true); });
   if(!op.length) return "the "+longDate(per.payDate)+" pay period isn't open on the client portal (is the pay run already approved, or are the first pay dates missing on the Setup tab?)";
-  var link=coLink(co), map={company:co.name,contact:firstName(co.contact)||"there",start:longDate(per.start),end:longDate(per.end),paydate:longDate(per.payDate),deadline:longDate(deadline(co,per)),firm:S("firm"),link:link,access:accessText(co)};
+  var link=coLink(co), map={company:co.name,contact:firstName(co.contact)||"there",start:longDate(per.start),end:longDate(per.end),paydate:longDate(per.payDate),deadline:longDate(portalDeadline(co,per)),firm:S("firm"),link:link,access:accessText(co)};
   var body=fillTpl(S("remBodyP"),map);
   await putOutbox({dedupe:"manual:"+co.id+":"+per.payDate+":"+Date.now(),company_id:co.id,pay_date:per.payDate,kind:"reminder",send_at:new Date().toISOString(),from_addr:fromAddr(),reply_to:emails(S("firmEmail"))[0]||null,to_addrs:emails(co.contactEmail),cc_addrs:emails(co.cc),subject:fillTpl(S("remSubjP"),map),body_text:body,body_html:emlHtml(body,link,"Enter payroll for "+co.name),attachments:[]});
-  var run=ensureRun(co,per); run.remindedAt=new Date().toISOString(); run.log.push({at:run.remindedAt,what:"Reminder emailed to "+co.contactEmail+" from "+S("mailFrom")});
-  run.mailedReminder=true; return true;
+  var run=ensureRun(co,per); run.log.push({at:new Date().toISOString(),what:"Email to the client to fill the hours prepared (to "+co.contactEmail+"): waiting for approval"});
+  return true;
 };
 
 /* ---- Settings: automatic emails ---- */
@@ -3667,7 +3713,7 @@ async function mailStatus(){
     var sent=rows.filter(function(r){return r.status==="sent";}).length;
     el.innerHTML=(st.key&&st.cron&&okEmail(S("mailFrom"))?'<span class="pill ok">Connected</span> <span class="sub">Sending from '+esc(st.sender||S("mailFrom"))+". Supabase checks every minute and sends what is due, even when this computer is off.</span>"+(sent?"":' <span class="pill idle">Send a test email to confirm</span>'):'<span class="pill warn">Not finished</span> <span class="sub">'+(!st.key?"Microsoft connection missing (step 4). ":"")+(!st.cron?"Schedule missing (step 4). ":"")+(!okEmail(S("mailFrom"))?"Enter the mailbox that sends. ":"")+"</span>")+(codeLogin()&&!st.login?' <span class="pill warn">Client sign-in by code needs step 4</span>':"")+(errs?' <span class="pill warn">'+errs+" failed</span>":"");
     var cn=function(id){ var c=store.companies.find(function(x){return x.id===id;}); return c?c.name:""; };
-    tb.innerHTML=rows.length?rows.map(function(r){ var when=new Date(r.sent_at||r.send_at).toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"}); var rs=r.status||"scheduled", lab={scheduled:["Scheduled","idle"],sending:["Sending","info"],sent:["Sent","ok"],skipped:["Not needed (payroll received)","idle"],error:["Failed","warn"],cancelled:["Cancelled (company archived)","idle"],turnedoff:["Cancelled (reminders off for this company)","idle"]}[rs]||[rs,"idle"];
+    tb.innerHTML=rows.length?rows.map(function(r){ var when=new Date(r.sent_at||r.send_at).toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"}); var rs=r.status||"scheduled", lab={scheduled:["Scheduled","idle"],sending:["Sending","info"],sent:["Sent","ok"],skipped:["Not needed (payroll received)","idle"],error:["Failed","warn"],cancelled:["Cancelled (company archived)","idle"],turnedoff:["Cancelled (reminders off for this company)","idle"],replaced:["Cancelled (another pay period was sent to the client)","idle"],approval:["Waiting for approval","warn"],declined:["Cancelled by the office","idle"]}[rs]||[rs,"idle"];
       return "<tr><td>"+esc(when)+"</td><td>"+esc(cn(r.company_id))+"</td><td>"+esc(KIND[r.kind]||r.kind)+'</td><td class="sub">'+esc((r.to_addrs||[]).join(", "))+'</td><td><span class="pill '+lab[1]+'">'+lab[0]+"</span>"+(r.error?'<div class="sub">'+esc(msHint(r.error))+"</div>":"")+"</td></tr>"; }).join(""):'<tr><td colspan="5" class="empty">No automatic emails yet.</td></tr>';
   }catch(e){ el.innerHTML='<span class="pill warn">Could not check</span> <span class="sub">'+esc(e.message)+"</span>"; }
 }
@@ -3677,7 +3723,7 @@ function autoPaint(co){ var on=co.autoMail===true; $("cs-autoMail").checked=on; 
   if(document.activeElement!==$("cs-remTo")) $("cs-remTo").value=co.remTo||""; if(document.activeElement!==$("cs-remDays")) $("cs-remDays").value=co.remDays!=null?co.remDays:"";
   var n=$("cs-autoNote");
   if(on&&!okEmail(co.remTo)){ n.className="bad-t"; n.textContent="Add who gets them (a valid email). Nothing is sent until then."; }
-  else if(on){ n.className="sub"; n.textContent="Reminder "+remDaysOf(co)+" day"+(remDaysOf(co)===1?"":"s")+" before the client deadline, a second one on the deadline morning, and the PD7A when the month's payroll is finished."+(S("autoRem")!=="1"||S("autoPd7a")!=="1"?" (Also on in Settings: "+[S("autoRem")!=="1"?"Send payroll reminders automatically":"",S("autoPd7a")!=="1"?"PD7A emails":""].filter(Boolean).join(", ")+".)":""); }
+  else if(on){ n.className="sub"; n.textContent="Reminder "+remDaysOf(co)+" day"+(remDaysOf(co)===1?"":"s")+" before the client deadline, a second one on the deadline morning, and the PD7A when the month's payroll is finished. Each one waits under Emails to approve on the dashboard until someone approves it."+(S("autoRem")!=="1"||S("autoPd7a")!=="1"?" (Also on in Settings: "+[S("autoRem")!=="1"?"Send payroll reminders automatically":"",S("autoPd7a")!=="1"?"PD7A emails":""].filter(Boolean).join(", ")+".)":""); }
   else n.textContent=""; }
 $("cs-autoMail").addEventListener("change",function(){ var co=CO(); co.autoMail=this.checked;
   if(this.checked){ if(!co.remTo&&okEmail(co.contactEmail)) co.remTo=co.contactEmail; if(co.remDays==null||co.remDays==="") co.remDays=String(N(S("remindDays"))); }
@@ -3694,8 +3740,49 @@ renderRemit=function(){ _renderRemit(); var co=CO(), y=N($("rem-year").value), s
     var span=document.createElement("span"); span.className="sub"; span.style.marginLeft="8px";
     span.innerHTML=(s?"emailed "+shortDate(String(s.at).slice(0,10))+" · ":"")+'<button class="linkbtn" data-pd7amail="'+m+'">'+(s?"email again":"email to client")+"</button>"; b.after(span); }); };
 $("rem-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-pd7amail]"); if(!b) return; var co=CO(), y=N($("rem-year").value), m=+b.dataset.pd7amail;
-  if(!confirm("Email the "+MONTHS[m-1]+" "+y+" PD7A to "+(co.contactEmail||"the company contact")+" now?")) return;
-  var r=await maybePd7a(co,y+"-"+p2(m)+"-01",true); if(typeof r==="string"){ alert("Not sent: "+r); return; } msg("PD7A queued: it goes out within a minute.","ok"); renderRemit(); });
+  if(!confirm("Prepare the "+MONTHS[m-1]+" "+y+" PD7A email to "+(co.contactEmail||"the company contact")+"?\n\nIt goes out only after you approve it under Emails to approve.")) return;
+  var r=await maybePd7a(co,y+"-"+p2(m)+"-01",true); if(typeof r==="string"){ alert("Not sent: "+r); return; } msg("PD7A email ready: approve it under Emails to approve to send it.","ok"); renderRemit(); if(typeof apprPaint==="function") apprPaint(); });
+/* ---- Emails to approve: dashboard list, and the pay run box for that pay period ---- */
+var APPR={rows:[],err:""};
+async function apprLoad(){
+  APPR.err=""; if(!mailOn()||!(await portalApi.session().catch(function(){ return null; }))){ APPR.rows=[]; return; }
+  try{ APPR.rows=await portalApi.q(function(c){ return c.from("mail_outbox").select("id,company_id,pay_date,kind,send_at,to_addrs,cc_addrs,subject,body_text,attachments").eq("status","approval").order("send_at",{ascending:true}); })||[]; }
+  catch(e){ APPR.rows=[]; APPR.err=e.message; }
+}
+function apprHtml(rows,withCo){
+  var cn=function(id){ var c=store.companies.find(function(x){return x.id===id;}); return c?c.name:""; }, now=Date.now();
+  return rows.map(function(r){ var t=new Date(r.send_at), when=t.getTime()<=now?"right away":t.toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"});
+    var att=(r.attachments||[]).map(function(a){ return a.filename; }).filter(Boolean);
+    return '<div class="appr" data-appr="'+esc(String(r.id))+'"><div class="appr-h"><div><b>'+esc(KIND[r.kind]||r.kind)+"</b>"+(withCo?" · "+esc(cn(r.company_id)):"")+'<div class="sub">To '+esc((r.to_addrs||[]).join(", "))+((r.cc_addrs||[]).length?" · Cc "+esc(r.cc_addrs.join(", ")):"")+" · goes out "+esc(when)+" once approved</div></div>"+
+      '<div class="actions"><button type="button" class="linkbtn" data-apprview="1">View email</button><button type="button" class="ghost sm" data-apprno="1">Cancel</button><button type="button" class="sm" data-approk="1">Approve and send</button></div></div>'+
+      '<div class="appr-b" hidden><div><b>Subject:</b> '+esc(r.subject||"")+"</div>"+(att.length?'<div class="sub">Attached: '+esc(att.join(", "))+"</div>":"")+'<pre>'+esc(r.body_text||"")+"</pre></div></div>"; }).join("");
+}
+async function apprPaint(){
+  await apprLoad();
+  var d=$("dash-appr"); if(d){ d.hidden=!APPR.rows.length&&!APPR.err; $("dash-appr-n").textContent=APPR.rows.length; $("dash-appr-list").innerHTML=APPR.err?'<p class="warn">Could not load the emails to approve: '+esc(APPR.err)+"</p>":apprHtml(APPR.rows,true); }
+  var co=CO(), pb=$("run-appr"); if(pb){ var per=view.page==="co"&&co&&view.per, mine=per?APPR.rows.filter(function(r){ return r.company_id===co.id&&(r.pay_date===view.per||r.kind==="pd7a"); }):[];
+    pb.hidden=!mine.length; $("run-appr-list").innerHTML=apprHtml(mine,false); }
+}
+async function apprAct(ev){
+  var row=ev.target.closest("[data-appr]"); if(!row) return; var id=row.dataset.appr, r=APPR.rows.find(function(x){ return String(x.id)===id; }); if(!r) return;
+  if(ev.target.closest("[data-apprview]")){ var b=row.querySelector(".appr-b"); b.hidden=!b.hidden; ev.target.textContent=b.hidden?"View email":"Hide email"; return; }
+  var ok=!!ev.target.closest("[data-approk]"), no=!!ev.target.closest("[data-apprno]"); if(!ok&&!no) return;
+  if(no&&!confirm("Cancel this email? It will not be sent.")) return;
+  var ss=await portalApi.session().catch(function(){ return null; }), who=(ss&&ss.email)||"", at=new Date().toISOString();
+  var send=new Date(Math.max(Date.now(),new Date(r.send_at).getTime())).toISOString();
+  var upd=ok?{status:"scheduled",send_at:send,updated_at:at}:{status:"declined",updated_at:at};
+  var done=await portalApi.q(function(c){ return c.from("mail_outbox").update(upd).eq("id",r.id).eq("status","approval").select("id"); });
+  if(!done||!done.length){ msg("Someone else already approved or cancelled this email.",""); return apprPaint(); }
+  var co=store.companies.find(function(c){ return c.id===r.company_id; }), per=co&&r.pay_date&&findPer(co,r.pay_date);
+  if(per){ var run=ensureRun(co,per); if(ok&&r.kind!=="pd7a") run.remindedAt=at; run.log.push({at:at,what:(KIND[r.kind]||"Email")+" to "+(r.to_addrs||[]).join(", ")+(ok?" approved":" cancelled")+(who?" by "+who:"")}); persist(); }
+  msg(ok?"Approved: the email to "+(r.to_addrs||[]).join(", ")+(new Date(send).getTime()-Date.now()>120000?" goes out "+new Date(send).toLocaleString("en-CA",{dateStyle:"medium",timeStyle:"short"}):" goes out within a minute")+".":"Cancelled: that email will not be sent.","ok");
+  await apprPaint(); if(view.page==="co"&&view.tab==="run") renderRun();
+}
+$("dash-appr-list").addEventListener("click",function(ev){ apprAct(ev).catch(function(e){ alert(e.message||e); }); });
+$("run-appr-list").addEventListener("click",function(ev){ apprAct(ev).catch(function(e){ alert(e.message||e); }); });
+var _renderDash3=renderDash; renderDash=function(){ _renderDash3(); apprPaint().catch(function(e){ console.error(e); }); };
+var _renderRun3=renderRun; renderRun=function(){ _renderRun3(); apprPaint().catch(function(e){ console.error(e); }); };
+var _portalSync3=portalSync; portalSync=async function(q){ var r=await _portalSync3(q); try{ await apprPaint(); }catch(e){ console.error(e); } return r; };
 if(window.__pc){ window.__pc.portalSync=function(q){ return portalSync(q); }; window.__pc.maybePd7a=function(co,pd,f){ return maybePd7a(co,pd,f); }; } /* for the browser tests */
 
 /* ===================== CLIENT DOCUMENTS: pay stubs and PD7As in the client portal ===================== */
@@ -4275,7 +4362,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="03b27cd72268";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="28f154bed0d6";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
