@@ -1670,10 +1670,12 @@ function periodEnd(freq,start){
 function normStart(freq,s){ var d=pd(s); if(!d) return ""; if(freq==="semimonthly") return ds(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()<=15?1:16))); if(freq==="monthly") return ds(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1))); return s; }
 /* all periods from the company's first period, up to `until` pay date (+ some ahead) */
 function calendar(co,until){
-  var out=[], s=normStart(co.freq,co.firstStart), off=diffDays(co.firstPay,periodEnd(co.freq,s));
+  /* no first period or first pay date yet (a new company): no calendar. Checked before anything else, because a monthly
+     or semi-monthly period end can't be worked out from a blank date (owner FM, 2026-12-08: "why the company is not showing") */
+  var out=[], s=normStart(co.freq,co.firstStart); if(!s||!co.firstPay) return out;
+  var off=diffDays(co.firstPay,periodEnd(co.freq,s));
   /* one pay date moved, e.g. Jan 1 (holiday) paid on Dec 31 so it counts in the old year (owner FM, 2026-12-07) */
   var mv=co.payMoves||{};
-  if(!s||!co.firstPay) return out;
   for(var i=0;i<600;i++){
     var e=periodEnd(co.freq,s), pay=addDays(e,off);
     if(co.freq==="weekly"||co.freq==="biweekly") pay=addDays(co.firstPay,i*FREQ[co.freq].days);
@@ -4249,7 +4251,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="702eba3971c7";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="c21bf37e4bdf";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
