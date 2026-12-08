@@ -1773,7 +1773,11 @@ function calcPay(co,emp,en,per,ytd){
    (FIRST LETTER FOR EACH WORD CAPITAL AND THE OTHER NORMAL)", "ONLY FOR THE EMPLOYEES NAME"). Words typed in mixed
    case on purpose (McDonald, DeSouza) are kept; "EIMAN" and "eiman" both become "Eiman". */
 function nameCase(s){ return String(s==null?"":s).replace(/[\p{L}'’-]+/gu,function(w){ return w===w.toUpperCase()||w===w.toLowerCase()?w.toLowerCase().replace(/(^|[-'’])(\p{L})/gu,function(m,a,b){ return a+b.toUpperCase(); }):w; }); }
-function normEmpNames(st){ var n=0; ((st&&st.companies)||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ ["first","last"].forEach(function(k){ if(e[k]&&document.activeElement&&document.activeElement.id==="ef-"+k&&e.id===(typeof empSel!=="undefined"?empSel:null)) return; var v=nameCase(e[k]); if(e[k]&&v!==e[k]){ e[k]=v; n++; } }); }); }); return n; }
+/* company names and contact names too (owner FM, 2026-12-08: "all names to be first letter for each word capital and
+   the other normal"); a word typed in mixed case, e.g. "MMGate" or "McKenzie", is kept as typed */
+function normEmpNames(st){ var n=0; ((st&&st.companies)||[]).forEach(function(co){
+    ["name","contact"].forEach(function(k){ if(!co[k]||(document.activeElement&&document.activeElement.id==="cs-"+k)) return; var v=nameCase(co[k]); if(v!==co[k]){ co[k]=v; n++; } });
+    (co.employees||[]).forEach(function(e){ ["first","last"].forEach(function(k){ if(e[k]&&document.activeElement&&document.activeElement.id==="ef-"+k&&e.id===(typeof empSel!=="undefined"?empSel:null)) return; var v=nameCase(e[k]); if(e[k]&&v!==e[k]){ e[k]=v; n++; } }); }); }); return n; }
 function empName(e){ return ((e.first||"")+" "+(e.last||"")).trim()||"(no name)"; }
 /* YTD before a pay: opening balances + paid runs earlier in the same year */
 var YK=["gross","pi","ie","insHrs","cpp","cpp2","ei","tax","bonus","f5b","rrsp","union","tb","vacacc","vacout","vacpay","reg","ot","hol","sick","othpay","oth","othded","loan","reimb","loanRep","net","ercpp","ercpp2","erei","reghrs","othrs"];
@@ -3117,6 +3121,8 @@ $("run-nopayundo").addEventListener("click",function(){ var co=CO(), per=curPer(
 
 /* employee names are tidied when the box is left, and for every saved record (see nameCase in core.js) */
 ["first","last"].forEach(function(k){ $("ef-"+k).addEventListener("change",function(){ var el=$("ef-"+k), v=nameCase(el.value); if(v===el.value) return; el.value=v; el.dispatchEvent(new Event("input")); }); });
+/* company and contact names the same way (owner FM, 2026-12-08) */
+["cs-name","cs-contact"].forEach(function(id){ $(id).addEventListener("change",function(){ var el=$(id), v=nameCase(el.value); if(v===el.value) return; el.value=v; el.dispatchEvent(new Event("input")); }); });
 setTimeout(function(){ if(normEmpNames(store)){ persist(); render(); } },1500);
 
 /* ===================== EMPLOYEE STATEMENT =====================
@@ -4011,14 +4017,14 @@ function lockAsk(title,sub,okLabel,fn){
 }
 var DENIED="Access denied. The password is not right.";
 function lockOpen(id){ var l=lockedIds()[id]; if(!l) return;
-  lockAsk((l.name||"This company")+" is locked","Type the company's password to open it.","Open",async function(pw){
+  lockAsk((l.name?nameCase(l.name):"This company")+" is locked","Type the company's password to open it.","Open",async function(pw){
     var ok=await rpc("pc_lock_open",{p_id:id,p_pw:pw}); if(!ok) return DENIED;
     await cloudPullCompany(id,true); await lockRefresh(); LOCK.open=id; openCo(id); return true; });
 }
 /* dashboard: locked companies show with a lock and no details */
 function lockDashRows(nRows){ var tb=$("dash-rows"); if(!tb) return; var have={}; store.companies.forEach(function(c){ have[c.id]=1; });
   var hid=(CLOUD.locked||[]).filter(function(l){ return !have[l.id]; }); if(!hid.length) return;
-  var html=hid.map(function(l){ return '<tr class="locked"><td><b>'+esc(l.name||"(locked company)")+'</b><div class="sub">Locked with a password</div></td><td colspan="6"><span class="pill warn">Locked</span></td><td class="act"><button class="ghost sm" data-lockopen="'+esc(l.id)+'">Open</button></td></tr>'; }).join("");
+  var html=hid.map(function(l){ return '<tr class="locked"><td><b>'+esc(l.name?nameCase(l.name):"(locked company)")+'</b><div class="sub">Locked with a password</div></td><td colspan="6"><span class="pill warn">Locked</span></td><td class="act"><button class="ghost sm" data-lockopen="'+esc(l.id)+'">Open</button></td></tr>'; }).join("");
   if(nRows) tb.insertAdjacentHTML("beforeend",html); else tb.innerHTML=html;
   $("k-co").textContent=N($("k-co").textContent)+hid.length;
 }
@@ -4076,7 +4082,7 @@ function crmSuggest(co,linked){ if(!CRM.list||co.crmId!=null) return null; var n
 
 /* put the CRM names on every linked company; returns how many names changed */
 function crmApply(){ if(!CRM.list) return 0; var n=0;
-  store.companies.forEach(function(co){ var c=crmFor(co); if(c&&c.name&&co.name!==c.name){ co.name=c.name; n++; } });
+  store.companies.forEach(function(co){ var c=crmFor(co), cn=c&&c.name?nameCase(c.name):""; if(cn&&co.name!==cn){ co.name=cn; n++; } }); /* capitals tidied the same way as every name (owner FM, 2026-12-08) */
   if(n) persist(); return n; }
 
 async function crmFetch(quiet){
@@ -4093,7 +4099,7 @@ async function crmFetch(quiet){
 /* link / unlink one payroll company */
 function crmLink(co,c){ if(!co||!c) return false; var other=crmLinkedTo(c.id,co);
   if(other){ alert(c.name+" in the CRM is already linked to the payroll company "+(other.name||"(unnamed)")+". Unlink it there first."); return false; }
-  co.crmId=c.id; co.name=c.name; persist(); return true; }
+  co.crmId=c.id; co.name=nameCase(c.name); persist(); return true; }
 function crmUnlink(co){ delete co.crmId; persist(); }
 
 /* ---- Setup tab: "Company in the MMTAX CRM" ---- */
@@ -4119,8 +4125,8 @@ function crmSetupPaint(){ var co=CO(), sel=$("cs-crm"), note=$("cs-crmnote"), nm
 $("cs-crm").addEventListener("change",function(){ var co=CO(), v=this.value; if(!co) return;
   if(!v){ if(co.crmId!=null&&confirm("Unlink "+(co.name||"this company")+" from the CRM?\n\nIts name stays as it is, but it will no longer follow the CRM.")) crmUnlink(co); render(); return; }
   var c=CRM.byId[v]; if(!c){ render(); return; }
-  var ask=co.name&&co.name!==c.name?"Link to \""+c.name+"\" in the CRM?\n\nThe payroll name \""+co.name+"\" will be replaced by the CRM name on pay stubs, PD7As, emails and the client portal.":"Link to \""+c.name+"\" in the CRM?";
-  if(confirm(ask)&&crmLink(co,c)){ $("cs-crmq").value=""; msg("Linked to the CRM: the name is now "+c.name+".","ok"); } render(); });
+  var ask=co.name&&co.name!==nameCase(c.name)?"Link to \""+c.name+"\" in the CRM?\n\nThe payroll name \""+co.name+"\" will be replaced by the CRM name on pay stubs, PD7As, emails and the client portal.":"Link to \""+c.name+"\" in the CRM?";
+  if(confirm(ask)&&crmLink(co,c)){ $("cs-crmq").value=""; msg("Linked to the CRM: the name is now "+nameCase(c.name)+".","ok"); } render(); });
 $("cs-crmq").addEventListener("input",crmSetupPaint);
 $("cs-crmq").addEventListener("keydown",function(ev){ if(ev.key==="ArrowDown"&&$("cs-crm").size>1){ ev.preventDefault(); $("cs-crm").focus(); } });
 var _csCrmFor=null;
@@ -4251,7 +4257,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="c21bf37e4bdf";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="ef4df85de9d7";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
