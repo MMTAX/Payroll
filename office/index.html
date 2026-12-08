@@ -164,6 +164,9 @@ td.pdcell{min-width:200px;max-width:260px;white-space:normal}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:10px}
 .kpi span{display:block;font-weight:600;font-size:14px;color:var(--ink)}
 .kpi b{font-size:24px;font-weight:600;line-height:1}
+button.kpi,button.kpi:hover:not(:disabled){font:inherit;color:var(--ink);text-align:left;cursor:pointer;text-transform:none;letter-spacing:0;align-items:stretch;background:var(--panel)}
+button.kpi:hover:not(:disabled){border-color:var(--accent)}
+button.kpi[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .pill.info{background:var(--info-bg);color:var(--info)}
 .pill.warn{background:var(--warn-bg);color:var(--warn)}
 .sub{color:var(--muted);font-size:12px}
@@ -256,18 +259,19 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     <div class="pagehead"><h1>Dashboard</h1><span class="sub">All client companies</span></div>
     <div id="arrivals" class="subbox" hidden></div>
     <div class="kpis">
-      <div class="kpi"><span>Companies</span><b id="k-co">0</b></div>
-      <div class="kpi"><span>Payroll to do in the next 7 days</span><b id="k-todo">0</b></div>
-      <div class="kpi"><span>Approved, paystubs not made</span><b id="k-app">0</b></div>
-      <div class="kpi"><span>Emails to approve</span><b id="k-appr">0</b></div>
-      <div class="kpi"><span id="k-remit-l">CRA remittances last month</span><b id="k-remit">$0.00</b></div>
+      <!-- owner FM, 2026-12-08: "make these clickable" -->
+      <button type="button" class="kpi" data-kpi="all"><span>Companies</span><b id="k-co">0</b></button>
+      <button type="button" class="kpi" data-kpi="todo"><span>Payroll to do in the next 7 days</span><b id="k-todo">0</b></button>
+      <button type="button" class="kpi" data-kpi="app"><span>Approved, paystubs not made</span><b id="k-app">0</b></button>
+      <button type="button" class="kpi" data-kpi="appr"><span>Emails to approve</span><b id="k-appr">0</b></button>
+      <!-- owner FM, 2026-12-08: "no need for this one" (CRA remittances tile removed; the Remittances page keeps the amounts) -->
     </div>
     <div class="panel" id="dash-appr" style="margin-top:14px" hidden>
       <div class="phead"><strong>Emails to approve (<span id="dash-appr-n">0</span>)</strong><span class="sub">No email goes to a client until someone here approves it.</span></div>
       <div id="dash-appr-list"></div>
     </div>
     <div class="panel" style="margin-top:14px">
-      <div class="phead"><strong>Companies</strong>
+      <div class="phead"><strong>Companies</strong><span class="sub" id="dash-filt" hidden></span>
         <div class="actions right"><span class="sub"><span id="dash-sync-st"></span> <button type="button" class="linkbtn" id="dash-sync">Check now</button></span><label class="ck" style="font-size:13px!important"><input type="checkbox" id="dash-showarch"> Show archived (<span id="dash-narch">0</span>)</label><button type="button" class="sm" id="dash-add">Add company</button></div></div>
       <div class="tbl"><table><thead><tr><th>Company</th><th>Who enters the hours</th><th>Next pay date</th><th>Status</th><th>Next reminder to the client</th><th>Next PD7A to the client</th><th class="num">Last month to CRA</th><th></th></tr></thead><tbody id="dash-rows"></tbody></table></div>
     </div>
@@ -2316,20 +2320,29 @@ function renderDash(){
   store.companies.forEach(function(co){
     if(co.archived){ if(showArch) rows.push({co:co,arch:true}); return; }
     var per=nextPeriod(co), st=per?statusOf(co,per):"setup", dl=per?portalDeadline(co,per):"";
-    if(per&&["approved","paid","nopay"].indexOf(st)<0&&per.payDate<=addDays(now,7)) k.todo++;
+    var todo=!!(per&&["approved","paid","nopay"].indexOf(st)<0&&per.payDate<=addDays(now,7)); if(todo) k.todo++;
     if(st==="approved") k.app++;
     var rem=monthRemit(co,py,pm); k.remit=r2(k.remit+rem.total);
-    rows.push({co:co,per:per,st:st,dl:dl,rem:rem});
+    rows.push({co:co,per:per,st:st,dl:dl,rem:rem,todo:todo,app:st==="approved"});
   });
-  $("k-co").textContent=store.companies.filter(function(c){return !c.archived;}).length; $("k-todo").textContent=k.todo; $("k-app").textContent=k.app; $("k-remit").textContent=m$(k.remit);
-  $("k-remit-l").textContent="CRA remittances for "+MONTHS[pm-1]+" (due "+shortDate(ds(new Date(Date.UTC(y,m-1,15))))+")";
+  $("k-co").textContent=store.companies.filter(function(c){return !c.archived;}).length; $("k-todo").textContent=k.todo; $("k-app").textContent=k.app;
+  /* the tiles filter the Companies list (owner FM, 2026-12-08: "make these clickable") */
+  var kf=view.kpi==="todo"||view.kpi==="app"?view.kpi:null, all=rows;
+  document.querySelectorAll("[data-kpi]").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.kpi===(kf||"")?"true":"false"); });
+  if(kf) rows=rows.filter(function(r){ return !r.arch&&r[kf]; });
+  $("dash-filt").hidden=!kf; $("dash-filt").innerHTML=kf?" Showing "+rows.length+" of "+all.filter(function(r){return !r.arch;}).length+": "+(kf==="todo"?"payroll to do in the next 7 days":"approved, paystubs not made")+' · <button type="button" class="linkbtn" data-kpi="all">Show all</button>':"";
+  if(kf&&!rows.length){ $("dash-rows").innerHTML='<tr><td colspan="8" class="empty">'+(kf==="todo"?"No payroll to do in the next 7 days.":"No approved pay run is waiting for paystubs.")+"</td></tr>"; return; }
   $("dash-rows").innerHTML=rows.length?rows.map(function(r){ var co=r.co, per=r.per, hb=hoursBy(co), late=per&&hb!=="us"&&["approved","paid","nopay","submitted"].indexOf(r.st)<0&&r.dl<now;
     if(r.arch) return '<tr class="archived"><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">Archived '+esc(String(co.archivedAt||"").slice(0,10))+'</div></td><td>'+esc(HB_LABEL[hb])+'</td><td colspan="4"><span class="pill idle">Archived</span></td><td></td><td class="act"><button class="ghost sm" data-restore="'+co.id+'">Restore</button> <button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>';
     var who=[co.contact||"",(FREQ[co.freq]||{}).label||"",co.employees.filter(function(e){return e.active!==false;}).length+" employee(s)"].filter(Boolean).join(" · ");
     return '<tr><td><a href="#" data-open="'+co.id+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">'+esc(who)+'</div></td><td>'+esc(HB_LABEL[hb])+'</td><td>'+(per?longDate(per.payDate)+'<div class="sub">'+periodText(per.start,per.end)+(hb!=="us"?'<br><span'+(late?' class="bad-t"':"")+'>Client deadline '+shortDate(r.dl)+"</span>":"")+"</div>":'<span class="sub">Set up the pay calendar</span>')+'</td><td>'+(per?pill(r.st):pill("setup"))+'</td><td>'+(typeof dashRemCell==="function"?dashRemCell(co,per):"")+'</td><td>'+(typeof dashPdCell==="function"?dashPdCell(co,per):"")+'</td><td class="num">'+(r.rem.total?m$(r.rem.total):"–")+'</td><td class="act"><button class="ghost sm" data-open="'+co.id+'">Open</button></td></tr>'; }).join(""):'<tr><td colspan="8" class="empty">No companies yet. Click <b>Add company</b> to start.</td></tr>';
   if(typeof lockDashRows==="function") lockDashRows(rows.length);
+  if(kf) $("dash-rows").querySelectorAll("tr.locked").forEach(function(tr){ tr.remove(); });
 }
 $("dash-showarch").addEventListener("change",renderDash);
+document.addEventListener("click",function(ev){ var b=ev.target.closest("[data-kpi]"); if(!b) return; var k=b.dataset.kpi;
+  if(k==="appr"){ var p=$("dash-appr"); if(p&&!p.hidden) p.scrollIntoView({behavior:"smooth",block:"start"}); else msg("No email is waiting for approval.","ok"); return; }
+  view.kpi=k==="all"||view.kpi===k?null:k; renderDash(); $("dash-rows").closest(".panel").scrollIntoView({behavior:"smooth",block:"start"}); });
 $("dash-rows").addEventListener("click",function(ev){ var rs=ev.target.closest("[data-restore]"); if(rs){ restoreCo(store.companies.find(function(c){return c.id===rs.dataset.restore;})); return; } var b=ev.target.closest("[data-open]"); if(!b) return; ev.preventDefault(); openCo(b.dataset.open); });
 $("dash-add").addEventListener("click",function(){ var co=newCompany(); store.companies.push(co); persist(); openCo(co.id,"setup"); });
 async function sendReminder(co,per){
@@ -4567,7 +4580,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="2bec55f1860a";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="3de400e5278b";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
