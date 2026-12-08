@@ -185,21 +185,16 @@ select.addh{font-size:14px}
       <div class="period" id="period" style="margin-top:10px"></div>
     </div>
     <div id="done" class="done" hidden></div>
-    <div id="noperiod" class="panel" hidden><b>No payroll is open right now.</b><p class="muted">Your accountant opens each pay period here before it is due. Your past pay stubs and PD7As are below. You'll get an email when it's time to enter hours.</p></div>
+    <div id="noperiod" class="panel" hidden><b>No payroll is open right now.</b><p class="muted">Your accountant opens each pay period here before it is due. You'll get an email when it's time to enter hours.</p></div>
     <div id="work">
-      <div class="tabs" role="tablist"><button class="tab" data-t="hours" aria-selected="true">1. Hours</button><input type="file" id="scan-file" accept="image/*" hidden><button class="tab" data-t="emps" aria-selected="false">2. Employees</button><button class="tab" data-t="hist" aria-selected="false">Pay stubs &amp; PD7A</button></div>
+      <!-- owner FM, 2026-12-08: "remove these 2 tabs no need for it" (Employees, Pay stubs & PD7A): only the Hours page is left -->
+      <input type="file" id="scan-file" accept="image/*" hidden>
       <div class="panel" id="t-hours">
-        <p class="muted" style="margin-top:0">Enter the hours each employee worked in this pay period. <b>Leave Regular hours blank</b> if they worked their usual hours (salaried staff: leave blank for a full period). Need overtime, vacation, sick, stat holiday or other hours? Choose them from <b>+ Add hours</b>.</p>
+        <p class="muted" style="margin-top:0">Enter the hours each employee worked in this pay period. <b>Leave Regular hours blank</b> if they worked their usual hours (salaried staff: leave blank for a full period). Need overtime, vacation, sick or stat holiday hours, a bonus or a reimbursement? Choose them from <b>+ Add hours</b>.</p>
         <div class="tbl"><table><thead><tr><th>Employee</th><th>Usual</th><th>Regular hours</th><th>Other hours</th><th>Note for your accountant</th></tr></thead><tbody id="h-rows"></tbody></table></div>
         <div id="n-list"></div>
         <button class="ghost" id="e-add">+ Add a new employee</button>
       </div>
-      <div class="panel" id="t-emps" hidden>
-        <p class="muted" style="margin-top:0">Tap <b>Edit</b> on an employee to update their address, email, position or vacation pay, or to mark that they left. To add someone, click <b>+ Add a new employee</b>: it opens on the Hours tab. Pay rates can only be changed by your accountant: mention it in a note.</p>
-        <div id="e-list"></div>
-        <button class="ghost" id="e-add2">+ Add a new employee</button>
-      </div>
-      <div class="panel" id="t-hist" hidden><div class="docs"><h3>Pay stubs and PD7As</h3><p class="muted" style="margin:0">Every pay stub and PD7A your accountant issued, to open or download any time.</p><div class="docf" id="d-filter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="stub" aria-pressed="false">Pay stubs</button><button type="button" data-f="pd7a" aria-pressed="false">PD7A</button></div><div id="d-list"><p class="muted">Loading…</p></div></div></div>
     </div>
   </section>
 </div>
@@ -270,7 +265,7 @@ async function start(){
   }
   var d;
   try{ d=await api.get(); }catch(x){ if(!LINK){ setSess(null); showLogin(/session|sign in/i.test(x.message)?"Please sign in again.":x.message); } else { LINK=""; showLogin(x.message); } return; }
-  st.co=d.company; st.emps=d.employees||[]; st.per=d.period; st.sub=d.submission; renderHist(d.history); loadDocs();
+  st.co=d.company; st.emps=d.employees||[]; st.per=d.period; st.sub=d.submission;
   $("co-name").textContent=st.co.name; var ss=!LINK&&getSess();
   $("who").innerHTML=ss?esc(ss.email)+' · <button class="link" id="sign-out">Sign out</button>':""; if(ss) $("sign-out").addEventListener("click",signOut);
   st.data=JSON.parse(JSON.stringify((st.sub&&st.sub.data)||{}));
@@ -286,10 +281,8 @@ var added={};
 function payable(e){ var ch=st.data.changes[e.emp_id]||{}; var active=ch.active!=null?ch.active:e.active; var end=ch.endDate!=null?ch.endDate:e.end_date; return active!==false||(end&&st.per&&end>=st.per.start_date); }
 function render(){
   var p=st.per, s=st.sub;
-  $("noperiod").hidden=!!p; $("work").hidden=false;
-  var tabs=document.querySelectorAll(".tab"); tabs.forEach(function(b){ if(b.dataset.t!=="hist") b.hidden=!p; });
-  if(!p){ tabs.forEach(function(x){ x.setAttribute("aria-selected",x.dataset.t==="hist"); }); ["hours","emps","hist"].forEach(function(t){ $("t-"+t).hidden=t!=="hist"; });
-    $("period").innerHTML=""; $("st-pill").innerHTML=""; $("done").hidden=true; $("bar").hidden=true; return; }
+  $("noperiod").hidden=!!p; $("work").hidden=!p;
+  if(!p){ $("period").innerHTML=""; $("st-pill").innerHTML=""; $("done").hidden=true; $("bar").hidden=true; return; }
   var late=p.deadline&&p.deadline<today();
   $("period").innerHTML='<div><span>Pay period</span><b>'+shortDate(p.start_date)+" to "+longDate(p.end_date)+'</b></div><div><span>Pay date</span><b>'+longDate(p.pay_date)+'</b></div><div><span>Please submit by</span><b'+(late?' style="color:var(--bad)"':"")+">"+longDate(p.deadline)+"</b></div>";
   var status=s?s.status:"new";
@@ -302,7 +295,7 @@ function render(){
 function allRows(){ var rows=st.emps.filter(payable).map(function(e){ var ch=st.data.changes[e.emp_id]||{}; return {id:e.emp_id,name:((ch.first||e.first||"")+" "+(ch.last||e.last||"")).trim(),usual:e.ptype==="Salary"?"salary":(e.usual_hours!=null?e.usual_hours+" h":""),ptype:e.ptype,loanBal:Number(e.loan_bal)||0}; });
   st.data.newHires.forEach(function(n){ rows.push({id:n.tmp,name:((n.first||"")+" "+(n.last||"")).trim()||"New employee",usual:"new",isNew:true,ptype:n.ptype||"Hourly"}); }); return rows; }
 function extras(r,h,dis){
-  var XS=EXTRA.filter(function(c){ return c[0]!=="sal"||r.ptype==="Salary"; });
+  var XS=EXTRA.filter(function(c){ return (c[0]!=="sal"||r.ptype==="Salary")&&(c[0]!=="othHrs"||h.othHrs); }); /* owner FM, 2026-12-08: "remove the other" */
   var add=added[r.id]||[], shown=XS.filter(function(c){ return h[c[0]]||add.indexOf(c[0])>=0; }), left=XS.filter(function(c){ return shown.indexOf(c)<0; });
   return '<div class="xwrap">'+shown.map(function(c){ return '<span class="xh"><span class="xl">'+esc(c[1])+'</span><input data-k="'+c[0]+'" inputmode="decimal" value="'+esc(h[c[0]]||"")+'" aria-label="'+esc(c[2])+" for "+esc(r.name)+'"'+dis+">"+(dis?"":'<button type="button" class="xx" data-rm="'+c[0]+'" aria-label="Remove '+esc(c[2])+'">×</button>')+"</span>"; }).join("")+
     (dis||!left.length?"":'<select class="addh" data-add="1" aria-label="Add other hours for '+esc(r.name)+'"><option value="">+ Add hours…</option>'+left.map(function(c){ return '<option value="'+c[0]+'">'+esc(c[2])+"</option>"; }).join("")+"</select>")+"</div>";
@@ -312,9 +305,7 @@ function rowHtml(r){ var h=st.data.hours[r.id]||{}, dis=st.locked?" disabled":""
 function renderHours(){
   $("h-rows").innerHTML=allRows().map(rowHtml).join("")||'<tr><td colspan="5" class="empty-emp"><b>No employees on file yet.</b><br>Add your employees first, then enter their hours here.'+(st.locked?"":'<br><button type="button" class="primary" id="h-addemp">+ Add an employee</button>')+'</td></tr>';
 }
-function goTab(t){ document.querySelectorAll(".tab").forEach(function(x){ x.setAttribute("aria-selected",x.dataset.t===t); }); ["hours","emps","hist"].forEach(function(k){ $("t-"+k).hidden=k!==t; }); if(st.per) bar(); }
 $("h-rows").addEventListener("click",function(ev){ if(!ev.target.closest("#h-addemp")) return; $("e-add").click(); });
-$("e-add2").addEventListener("click",function(){ goTab("hours"); $("e-add").click(); });
 function rerow(id,focusK){ var r=allRows().find(function(x){return x.id===id;}), tr=$("h-rows").querySelector('tr[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]'); if(!r||!tr) return; tr.outerHTML=rowHtml(r); if(focusK){ var n=$("h-rows").querySelector('tr[data-id="'+id+'"] [data-k="'+focusK+'"]'); if(n) n.focus(); } }
 $("h-rows").addEventListener("change",function(ev){ var t=ev.target; if(!t.dataset.add||!t.value) return; var id=t.closest("tr").dataset.id; added[id]=(added[id]||[]).concat([t.value]); rerow(id,t.value); });
 $("h-rows").addEventListener("click",function(ev){ var b=ev.target.closest("[data-rm]"); if(!b) return; var id=b.closest("tr").dataset.id, k=b.dataset.rm; added[id]=(added[id]||[]).filter(function(x){return x!==k;}); if(st.data.hours[id]){ delete st.data.hours[id][k]; dirty(); } rerow(id); });
@@ -332,13 +323,6 @@ function vacFs(pct,mode,eff,dis,isNew){
     '<p class="sub full" style="margin:0">Ontario requires at least 4% (6% after 5 years). Paying it on every paycheque needs the employee\'s written agreement.</p></div></div>'; }
 function renderEmps(){
   var dis=st.locked?" disabled":"", h="";
-  st.emps.forEach(function(e){ var ch=st.data.changes[e.emp_id]||{}, g=function(k){ return ch[k]!=null?ch[k]:(e[k]||""); }, active=ch.active!=null?ch.active:e.active!==false, open=openEmp[e.emp_id]||Object.keys(ch).length>0&&openEmp[e.emp_id]!==false;
-    h+='<div class="emp'+(active?"":" inactive")+'" data-id="'+esc(e.emp_id)+'"><div class="eh" data-tog="'+esc(e.emp_id)+'"><div><div class="nm">'+esc((g("first")+" "+g("last")).trim())+(Object.keys(ch).length?' <span class="pill warn">changed</span>':"")+'</div><div class="meta">'+esc([g("position"),e.ptype,active?"":"no longer working here"].filter(Boolean).join(" · "))+'</div></div><button type="button" class="tog">'+(open?"Close":"Edit")+"</button></div>"+
-      (open?'<div class="eb"><div class="fs"><h4>Contact</h4><div class="g2">'+inp("first","First name",g("first"),dis)+inp("last","Last name",g("last"),dis)+inp("email","Email (for pay stubs)",g("email"),dis,{type:"email",im:"email",full:true})+"</div></div>"+
-        '<div class="fs"><h4>Address</h4><div class="g2">'+inp("addr1","Street address",g("addr1"),dis,{full:true})+inp("addr2","City, province, postal code",g("addr2"),dis,{full:true})+"</div></div>"+
-        '<div class="fs"><h4>Job</h4><div class="g2">'+inp("position","Position",g("position"),dis)+inp("endDate","Last day worked (only if leaving)",ch.endDate!=null?ch.endDate:(e.end_date||""),dis,{type:"date"})+
-        '<label class="chk full"><input type="checkbox" data-k="active"'+(active?" checked":"")+dis+"> Still working here</label>"+inp("note","Note for your accountant (optional)",ch.note,dis,{full:true})+"</div></div>"+vacFs(ch.vacPct!=null?ch.vacPct:(e.vac_pct||""),ch.vacMode!=null?ch.vacMode:(e.vac_mode||""),e.vac_eff,dis,false)+"</div>":"")+"</div>"; });
-  $("e-list").innerHTML=h||'<p class="muted">No employees on file yet. New employees are added on the Hours tab.</p>'; h="";
   st.data.newHires.forEach(function(n,i){ var nm=((n.first||"")+" "+(n.last||"")).trim();
     h+='<div class="emp new" data-new="'+esc(n.tmp)+'"><div class="eh"><div><div class="nm">'+esc(nm||"New employee")+' <span class="pill warn">new</span></div><div class="meta">Fill in what you have; your accountant completes the rest.</div></div>'+(st.locked?"":'<button type="button" class="tog" data-del="'+esc(n.tmp)+'" style="color:var(--bad)">Remove</button>')+'</div><div class="eb">'+
       (st.locked?"":'<div class="scan"><button type="button" class="ghost" data-scan="'+esc(n.tmp)+'">Fill from a photo of an ID</button><span class="sub" data-scanmsg>Driver\'s licence or passport: fills the name and address. The photo is read on this device only: it is not saved or sent.</span></div>')+
@@ -350,11 +334,9 @@ function renderEmps(){
         inp("rate",n.ptype==="Salary"?"Annual salary ($)":"Hourly rate ($)",n.rate,dis,{im:"decimal"})+inp("stdHrs","Usual hours per week",n.stdHrs,dis,{im:"decimal"})+inp("note","Note for your accountant (optional)",n.note,dis,{full:true})+"</div></div>"+
       vacFs(n.vacPct||"",n.vacMode||"",null,dis,true)+'<p class="sub" style="margin:10px 0 0">Your accountant will ask the new employee for their TD1 forms directly.</p></div></div>'; });
   $("n-list").innerHTML=h;
-  $("e-add").hidden=$("e-add2").hidden=st.locked;
+  $("e-add").hidden=st.locked;
 }
-$("e-list").addEventListener("click",function(ev){ var t=ev.target.closest("[data-tog]"); if(!t||ev.target.closest("[data-del]")) return; var id=t.dataset.tog, ch=st.data.changes[id]||{}, cur=openEmp[id]||(Object.keys(ch).length>0&&openEmp[id]!==false); openEmp[id]=!cur; renderEmps(); });
 function sinOk(v){ var d=String(v||"").replace(/\D/g,""); if(!d) return true; if(d.length!==9) return false; var t=0; for(var i=0;i<9;i++){ var x=+d[i]*(i%2?2:1); t+=x>9?x-9:x; } return t%10===0; }
-$("e-list").addEventListener("input",empEdit); $("e-list").addEventListener("change",empEdit);
 $("n-list").addEventListener("input",empEdit); $("n-list").addEventListener("change",empEdit);
 function empEdit(ev){ var t=ev.target, k=t.dataset.k; if(!k) return; var box=t.closest(".emp"); var v=t.type==="checkbox"?t.checked:t.value;
   if(k==="sin"){ var d=v.replace(/\D/g,"").slice(0,9); v=d.replace(/^(\d{3})(\d{1,3})?(\d{1,3})?$/,function(m,a,b,c){ return a+(b?" "+b:"")+(c?" "+c:""); }); if(t.value!==v) t.value=v; t.classList.toggle("bad-in",d.length===9&&!sinOk(d)); }
@@ -420,29 +402,12 @@ $("n-list").addEventListener("click",function(ev){ var b=ev.target.closest("[dat
 $("scan-file").addEventListener("change",function(){ var f=this.files&&this.files[0], tmp=this.dataset.tmp; this.value=""; if(!f||!tmp) return;
   var m=document.querySelector('#n-list [data-new="'+tmp+'"] [data-scanmsg]'); scanPhoto(tmp,f,m); });
 window.__portalParseId=parseId;
-var docs=[], dFilter="all";
-async function loadDocs(){ if(!api.docs){ $("d-list").innerHTML=""; return; } try{ docs=await api.docs()||[]; }catch(x){ docs=[]; $("d-list").innerHTML='<p class="muted">'+(/portal_docs|function|schema cache/i.test(x.message)?"Documents will appear here once your accountant switches this on.":esc(x.message))+"</p>"; return; } renderDocs(); }
-function renderDocs(){ var list=docs.filter(function(d){ return dFilter==="all"||d.kind===dFilter; });
-  if(!list.length){ $("d-list").innerHTML='<p class="muted">'+(docs.length?"Nothing here for this filter.":"No documents yet. Pay stubs appear here after each payroll is processed.")+"</p>"; return; }
-  var groups={}, order=[]; list.forEach(function(d){ var k=d.kind==="pd7a"?"PD7A · "+(d.period||""):"Pay date "+longDate(d.pay_date); if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(d); });
-  $("d-list").innerHTML=order.map(function(k){ var g=groups[k]; return '<div class="dgrp"><div class="dh"><span>'+esc(k)+"</span>"+(g[0].kind==="stub"&&g[0].period?'<span class="sub">'+esc(g[0].period)+"</span>":"")+"</div>"+g.map(function(d){ return '<div class="drow"><div class="dt">'+esc(d.title)+(d.revised?' <span class="pill warn">revised</span>':"")+'<span class="sub">Issued '+esc(new Date(d.created_at).toLocaleDateString("en-CA"))+'</span></div><button type="button" class="ghost" data-doc="'+esc(String(d.id))+'">Open PDF</button></div>'; }).join("")+"</div>"; }).join(""); }
-$("d-filter").addEventListener("click",function(ev){ var b=ev.target.closest("[data-f]"); if(!b) return; dFilter=b.dataset.f; document.querySelectorAll("#d-filter button").forEach(function(x){ x.setAttribute("aria-pressed",x===b); }); renderDocs(); });
-$("d-list").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-doc]"); if(!b) return; var w=null; b.disabled=true; b.textContent="Opening…";
-  try{ var d=await api.doc(b.dataset.doc), bin=atob(d.content), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
-    var url=URL.createObjectURL(new Blob([u],{type:"application/pdf"})), a=document.createElement("a"); a.href=url; a.download=d.filename; a.target="_blank"; a.rel="noopener";
-    w=window.open(url,"_blank"); if(!w){ document.body.appendChild(a); a.click(); a.remove(); } setTimeout(function(){ URL.revokeObjectURL(url); },60000);
-  }catch(x){ alert("Could not open the document: "+x.message); } b.disabled=false; b.textContent="Open PDF"; });
-function renderHist(rows){ if(!$("hi-rows")) return; $("hi-rows").innerHTML=(rows||[]).map(function(r){ return "<tr><td>"+longDate(r.pay_date)+"</td><td>"+({draft:"Draft (not submitted)",submitted:"Submitted",imported:"Received"}[r.status]||r.status)+"</td><td>"+(r.submitted_at?esc(new Date(r.submitted_at).toLocaleString("en-CA")):"")+"</td><td>"+esc(r.submitted_by||"")+"</td></tr>"; }).join("")||'<tr><td colspan="4" class="muted">Nothing submitted yet.</td></tr>'; }
-document.querySelectorAll(".tab").forEach(function(b){ b.addEventListener("click",function(){ document.querySelectorAll(".tab").forEach(function(x){ x.setAttribute("aria-selected",x===b); }); ["hours","emps","hist"].forEach(function(t){ $("t-"+t).hidden=t!==b.dataset.t; }); if(st.per) bar(); }); });
 
 /* ---------- save / submit ---------- */
 function dirty(){ st.dirty=true; bar(); }
-function bar(){ var hist=!$("t-hist").hidden, emps=!$("t-emps").hidden; $("bar").hidden=!st.per||st.locked||hist; var s=st.sub;
-  $("b-name").hidden=$("b-save").hidden=$("b-submit").hidden=emps; $("b-esave").hidden=!emps;
+function bar(){ $("bar").hidden=!st.per||st.locked; var s=st.sub;
+  $("b-name").hidden=$("b-save").hidden=$("b-submit").hidden=false; $("b-esave").hidden=true;
   var okSpan=function(t){ return '<span style="color:var(--ok);font-weight:600">&#10003; '+t+"</span>"; };
-  if(emps){ var saved=!st.dirty&&(st.empSaved||!!s);
-    setDone($("b-esave"),saved,"Saved","Save");
-    $("bar-msg").innerHTML=st.dirty?"You have unsaved changes: click <b>Save</b>.":saved?okSpan("Employee details saved.")+" Next: enter the hours on the Hours tab and submit.":"Add or update your employees, then click Save."; return; }
   var sent=!st.dirty&&s&&s.status==="submitted";
   setDone($("b-submit"),sent,"Submitted",s&&s.status==="submitted"?"Submit again":"Submit payroll");
   $("b-save").hidden=sent;
@@ -451,7 +416,7 @@ function setDone(b,done,doneTxt,txt){ b.classList.toggle("done",!!done); b.disab
 function problems(){ var p=[]; st.data.newHires.forEach(function(n){ if(n.sin&&!sinOk(n.sin)) p.push("the SIN for "+((n.first||"")+" "+(n.last||"")).trim()+" doesn't look right (9 digits): fix it or leave it blank"); if(!(n.first||n.last)) p.push("a new employee is missing a name"); else if(!n.hire) p.push((n.first||"")+" "+(n.last||"")+" needs a start date"); else if(!n.rate) p.push((n.first||"")+" "+(n.last||"")+" needs a pay rate"); }); return p; }
 async function persist(status){
   await api.save(st.per.pay_date,status,st.data,$("b-name").value.trim());
-  var d=await api.get(); st.sub=d.submission; renderHist(d.history); st.dirty=false; render();
+  var d=await api.get(); st.sub=d.submission; st.dirty=false; render();
 }
 $("b-esave").addEventListener("click",async function(){
   var bad=st.data.newHires.filter(function(n){ return n.sin&&!sinOk(n.sin); });
@@ -481,7 +446,7 @@ window.addEventListener("beforeunload",function(e){ if(st.dirty){ e.preventDefau
 if(!api){ show("v-setup"); } else start().catch(function(x){ show("v-login"); $("l-err").textContent=x.message; });
 })();
 </script>
-<script>window.__BUILD="fb75eaca0889";window.__APPKEY="portal";window.__VURL="version.json";
+<script>window.__BUILD="237a8297f440";window.__APPKEY="portal";window.__VURL="version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
