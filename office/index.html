@@ -2447,11 +2447,14 @@ function renderRun(){
   var h='<table class="runt"><thead><tr><th>Employee</th><th class="num">Usual</th>'+'<th class="num">Regular hours<div class="sub">blank = usual</div></th><th>Other hours &amp; amounts</th><th>Skip</th><th class="num">Gross</th><th class="num">CPP+CPP2</th><th class="num">EI</th><th class="num">Tax</th><th class="num">Net</th><th></th></tr></thead><tbody>';
   emps.forEach(function(e){
     var r=calc.rows.find(function(x){return x.empId===e.id;}), x=en[e.id]||{}, std=N(e.stdHrs)||40, P=periodsInYear(co,per.year);
-    var usual=e.ptype==="Salary"?"salary":hrs((co.freq==="weekly"||co.freq==="biweekly")?r2(std*FREQ[co.freq].days/7):r2(std*52/P));
+    /* salaried: show the hours the salary stands for, and what the gross is made of (owner FM, 2026-12-08: "how the gross
+       is calculated, for how much hours, can you show the hours for salary") */
+    var uh=hrs((co.freq==="weekly"||co.freq==="biweekly")?r2(std*FREQ[co.freq].days/7):r2(std*52/P));
+    var usual=e.ptype==="Salary"?uh+' h<div class="sub">salary</div>':uh;
     h+='<tr data-emp="'+esc(e.id)+'"'+(x.skip?' class="skipped"':"")+'><td><b>'+esc(empName(e))+'</b><div class="sub">'+esc(e.id)+" · "+(e.ptype==="Salary"?m$(e.rate)+"/yr":m$(e.rate)+"/h")+(x.note?' · <span class="note">'+esc(x.note)+"</span>":"")+'</div></td><td class="num sub">'+usual+"</td>"+
-      RUN_IN.map(function(c){ return '<td class="num"><input data-k="'+c[0]+'" value="'+esc(x[c[0]]==null?"":x[c[0]])+'"'+(locked?" disabled":"")+' inputmode="decimal"></td>'; }).join("")+'<td class="xcell">'+extraCell(e.id,x,locked)+"</td>"+
+      RUN_IN.map(function(c){ return '<td class="num"><input data-k="'+c[0]+'" value="'+esc(x[c[0]]==null?"":x[c[0]])+'"'+(c[0]==="hours"?' placeholder="'+uh+'"':"")+(locked?" disabled":"")+' inputmode="decimal"></td>'; }).join("")+'<td class="xcell">'+extraCell(e.id,x,locked)+"</td>"+
       '<td><input type="checkbox" data-k="skip"'+(x.skip?" checked":"")+(locked?" disabled":"")+'></td>'+
-      (r?'<td class="num">'+money(r.gross)+'</td><td class="num">'+money(r.cpp+r.cpp2)+'</td><td class="num">'+money(r.ei)+'</td><td class="num">'+money(r.tax)+(r.taxSet?'<div class="sub" title="Income tax typed for this pay">calculated '+money(r.taxCalc)+'</div>':'')+'</td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-stub="'+esc(e.id)+'">Stub</button></td>':'<td colspan="6" class="sub">Not paid this period</td>')+"</tr>";
+      (r?'<td class="num">'+money(r.gross)+grossParts(r)+'</td><td class="num">'+money(r.cpp+r.cpp2)+'</td><td class="num">'+money(r.ei)+'</td><td class="num">'+money(r.tax)+(r.taxSet?'<div class="sub" title="Income tax typed for this pay">calculated '+money(r.taxCalc)+'</div>':'')+'</td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-stub="'+esc(e.id)+'">Stub</button></td>':'<td colspan="6" class="sub">Not paid this period</td>')+"</tr>";
   });
   var t=calc.tot||{};
   h+='</tbody><tfoot><tr><td colspan="5"><b>Total · '+(t.count||0)+' employee(s)</b></td><td class="num"><b>'+money(t.gross)+'</b></td><td class="num">'+money(N(t.cpp)+N(t.cpp2))+'</td><td class="num">'+money(t.ei)+'</td><td class="num">'+money(t.tax)+'</td><td class="num"><b>'+money(t.net)+"</b></td><td></td></tr></tfoot></table>";
@@ -2602,6 +2605,11 @@ $("run-zip").addEventListener("click",busy($("run-zip"),async function(){ var co
 $("run-mail").addEventListener("click",busy($("run-mail"),async function(){ var co=CO(); await prepareEmails(co,runFor(co,curPer(co))); }));
 $("run-reg").addEventListener("click",function(){ var co=CO(), run=runFor(co,curPer(co)); save(registerWorkbook(co,[run]),clean(co.name)+" - Payroll register "+run.payDate+".xlsx"); });
 
+/* what the gross is made of, under the Gross amount on the pay run (owner FM, 2026-12-08) */
+function grossParts(r){ var p=[], add=function(v,l){ if(Math.abs(N(v))>=0.005) p.push(money(v)+" "+l); };
+  add(r.reg,(r.hourly?"regular":"salary")+(N(r.reghrs)?" ("+hrs(r.reghrs)+" h)":"")); add(r.ot,"overtime"); add(r.hol,"stat holiday"); add(r.sick,"sick"); add(r.othpay,"other hours");
+  add(r.vacpay,"vacation "+r2(N(r.vacPct)*100)+"%"); add(r.vacout,"vacation paid out"); add(r.bonus,"bonus"); add(r.oth,"other earnings");
+  return p.length>1||(p.length&&!r.hourly)?'<div class="sub" style="white-space:normal;max-width:190px;margin-left:auto">'+esc(p.join(" + "))+"</div>":""; }
 /* ---- paystub PDF ---- */
 /* loan balance: all loans paid minus all repayments, across years, up to this pay */
 function loanBalance(co,emp,payDate,cur){ var bal=0; (co.runs||[]).forEach(function(run){ if(run.payDate>payDate) return; var x=run.results&&run.results[emp.id]; if(!x||run.payDate===payDate) return; if(run.status!=="approved"&&run.status!=="paid") return; bal+=N(x.loan)-N(x.loanRep); }); if(cur) bal+=N(cur.loan)-N(cur.loanRep); return r2(bal); }
@@ -4267,7 +4275,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="9c9efee08fa8";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="03b27cd72268";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
