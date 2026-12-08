@@ -198,6 +198,9 @@ td.act{text-align:right;white-space:nowrap}
 #emp-rows tr{cursor:pointer}
 #emp-rows tr.sel td{background:var(--paste)}
 .fset{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+/* fields side by side when there is room, one under the other in a narrow box; a box never grows past its column */
+.fset{min-width:0}.fset select,.fset input:not([type=checkbox]):not([type=radio]):not([type=color]){width:100%;max-width:100%}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 14px;align-items:start}
 .fset legend{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:0 4px;font-weight:600}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
 @media (max-width:600px){.g3{grid-template-columns:1fr 1fr}}
@@ -291,7 +294,6 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
         <p class="sub" id="run-mvnote" style="margin:8px 0 0">CRA counts a pay in the year of its pay date. Example: a pay of Dec 16 to Dec 31 paid on Dec 31 is in that year's T4 and December PD7A.</p>
       </div>
       <div class="actions" id="run-acts" style="margin-bottom:10px">
-        <button type="button" class="ghost sm" id="run-remind" title="Opens this pay period on the client portal and prepares the email with the link (you approve it before it goes)">Send to client to fill hours</button>
         <button type="button" class="ghost sm" id="run-sheet" title="Excel sheet with the employees of this pay period, for the client to fill in">Excel sheet for the client</button>
         <button type="button" class="ghost sm" id="run-import" title="Reads the hours from the Excel sheet the client sent back">Read the sheet the client sent…</button>
         <div class="actions right">
@@ -306,6 +308,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
             <button type="button" id="run-mail">Prepare paystub emails again</button>
             <button type="button" id="run-reg">Payroll register (Excel)</button>
           </div></details>
+          <button type="button" class="ghost sm" id="run-remind" title="Emails the client the link to enter the hours for this pay period on the client portal (you approve the email before it goes)">Email client for the hours</button>
           <button type="button" class="sm" id="run-approve">Approve payroll</button>
           <button type="button" class="sm" id="run-gen">Generate paystubs</button>
           <button type="button" class="sm" id="run-zip2">Paystubs (ZIP)</button>
@@ -402,7 +405,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <label class="hbopt"><input type="radio" name="cs-hb" value="excel"><span><b>Client sends an Excel sheet</b><span class="sub">On the Pay run: download the sheet for the client, then read the sheet they send back.</span></span></label>
         </div></fieldset>
         <fieldset class="fset"><legend>Company</legend><div class="grid2">
-          <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<input id="cs-crmq" type="search" autocomplete="off" placeholder="Search the CRM companies: type part of the name" aria-label="Search the CRM companies"><select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-4px"></div>
+          <label style="grid-column:1/-1;min-width:0">Company in the MMTAX CRM<input id="cs-crmq" type="search" autocomplete="off" placeholder="Search the CRM companies: type part of the name" aria-label="Search the CRM companies"><select id="cs-crm" style="width:100%;min-width:0;max-width:100%;text-overflow:ellipsis"></select></label><div id="cs-crmnote" class="sub" style="grid-column:1/-1;margin-top:-6px"></div>
           <label style="grid-column:1/-1">Legal name<input id="cs-name"></label><label>Street address<input id="cs-addr1"></label><label>City, prov, postal<input id="cs-addr2"></label>
           <label>CRA payroll account (RP)<input id="cs-bn" placeholder="123456789 RP0001"></label><label>Phone<input id="cs-phone"></label>
           <label>Paystub layout<select id="cs-stubStyle"><option value="">Template 1 Qk</option><option value="cheque">Template 2 Sg</option><option value="wg">Template 3 Wg</option></select></label><label>Accent colour (paystubs)<input id="cs-accent" type="color"></label>
@@ -413,7 +416,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
           <div id="cs-linkBox" style="grid-column:1/-1;min-width:0"><label>Client's private payroll link (in every reminder email)<input id="cs-link" readonly></label>
           <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><button type="button" class="ghost sm" id="cs-copy">Copy link</button><button type="button" class="linkbtn" id="cs-newlink">Make a new link (stops the old one)</button></div></div>
           <label class="ck" style="grid-column:1/-1"><input type="checkbox" id="cs-autoMail"> <span id="cs-autoMailL">Send this company automatic emails (each one waits for your approval)</span></label>
-          <div id="cs-autoBox" style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0" hidden>
+          <div id="cs-autoBox" style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0" hidden>
             <label>Send them to<input id="cs-remTo" type="text" placeholder="email; another email"></label>
             <label id="cs-remDaysL">Send the reminder this many days before the client deadline<input id="cs-remDays" inputmode="numeric"></label>
             <p class="sub" id="cs-autoNote" style="grid-column:1/-1;margin:0"></p>
@@ -2278,10 +2281,12 @@ function nextPeriod(co){
   return cal.find(function(p){return p.payDate>=addDays(today(),-3);})||cal[cal.length-1];
 }
 function deadline(co,per){ var dd=co.deadlineDays!==""&&co.deadlineDays!=null?N(co.deadlineDays):N(S("deadlineDays")); return addDays(per.payDate,-dd); }
-/* A pay period picked on the Pay run tab and sent to the client ("Send to client to fill hours") is the one the client
+/* A pay period picked on the Pay run tab and sent to the client ("Email client for the hours") is the one the client
    portal shows until it is approved, paid or marked No payroll; then the portal goes back to the next pay period
    (owner FM, 2026-12-08: "give me the option to choose a period and send to the client to fill the hours"). */
-function chosenPer(co){ if(!co||!co.portalPer||hoursBy(co)!=="portal") return null; var p=findPer(co,co.portalPer); return p&&["approved","paid","nopay"].indexOf(runStatus(co,p))<0?p:null; }
+/* also for "We prepare it" and Excel clients: the client is asked for that one pay period only (owner FM, 2026-12-08:
+   "add a button near approve payroll, email to client to request the information from him") */
+function chosenPer(co){ if(!co||!co.portalPer) return null; var p=findPer(co,co.portalPer); return p&&["approved","paid","nopay"].indexOf(runStatus(co,p))<0?p:null; }
 function portalPer(co){ return chosenPer(co)||nextPeriod(co); }
 /* the client deadline for a sent period whose usual deadline is past: 2 days from the day it was sent */
 function portalDeadline(co,per){ return co.portalPer===per.payDate&&co.portalDl?co.portalDl:deadline(co,per); }
@@ -2292,7 +2297,7 @@ function runStatus(co,per){ var r=per&&runFor(co,per); return r?r.status:"open";
 function hoursBy(co){ return co&&(co.hoursBy==="portal"||co.hoursBy==="excel")?co.hoursBy:"us"; }
 var HB_LABEL={us:"We prepare it",portal:"Client enters online",excel:"Client sends Excel"};
 var STATUS={prep:["To prepare","idle"],sheet:["Waiting for the Excel sheet","idle"],open:["Waiting for client","idle"],reminded:["Reminder sent","warn"],submitted:["Submitted: review","info"],approved:["Approved","ok"],paid:["Paid","ok"],nopay:["No payroll","idle"]};
-function statusOf(co,per){ var r=per&&runFor(co,per), hb=hoursBy(co); if(r&&r.status==="open"&&r.remindedAt&&hb==="portal") return "reminded"; if(!r||r.status==="open") return hb==="us"?"prep":hb==="excel"?"sheet":"open"; return r.status; }
+function statusOf(co,per){ var r=per&&runFor(co,per), hb=hoursBy(co); if(r&&r.status==="open"&&r.remindedAt&&(hb==="portal"||co.portalPer===per.payDate)) return "reminded"; if(!r||r.status==="open") return hb==="us"?"prep":hb==="excel"?"sheet":"open"; return r.status; }
 function pill(st){ var s=STATUS[st]||[st,"idle"]; return '<span class="pill '+s[1]+'">'+s[0]+"</span>"; }
 function monthRemit(co,y,m){
   var t={gross:0,cpp:0,cpp2:0,ei:0,tax:0,ercpp:0,ercpp2:0,erei:0,emps:0,runs:0,lastPay:""};
@@ -2497,7 +2502,7 @@ function renderRun(){
   $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">'+(hb!=="us"?"Client deadline "+longDate(portalDeadline(co,per))+" · ":"")+"CRA due "+longDate(dueDate(co,per.payDate))+"</span>"+(per.usual?'<div class="sub" style="margin-top:4px">Pay date moved from '+longDate(per.usual)+" (usual date).</div>":"");
   if(!RATES[yearOf(per.payDate)]) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates. Get the updated Payroll Centre before approving.</div>';
   $("run-approve").hidden=!!locked; $("run-unapprove").hidden=!(run&&run.status==="approved");
-  $("run-nopay").hidden=!!locked||!!(run&&run.correcting); $("run-remind").hidden=!!locked||hb!=="portal"; $("run-sheet").hidden=$("run-import").hidden=!!locked||hb!=="excel"; $("run-mvopen").hidden=!!locked; $("run-nopayundo").hidden=!(run&&run.status==="nopay");
+  $("run-nopay").hidden=!!locked||!!(run&&run.correcting); $("run-remind").hidden=!!locked; $("run-sheet").hidden=$("run-import").hidden=!!locked||hb!=="excel"; $("run-mvopen").hidden=!!locked; $("run-nopayundo").hidden=!(run&&run.status==="nopay");
   var cp=chosenPer(co); if(cp&&cp.payDate===per.payDate) $("run-pill").innerHTML+='<div class="sub" style="margin-top:4px">Open for the client to fill the hours: the client portal shows this pay period (submit by '+longDate(portalDeadline(co,per))+') until you approve it.</div>';
   if(run&&run.status==="nopay") $("run-pill").innerHTML+='<div class="sub" style="margin-top:4px">No payroll this period'+(run.noPay&&run.noPay.reason?": "+esc(run.noPay.reason):"")+'. No paystubs, nothing to CRA, no reminders.</div>';
   $("run-gen").hidden=!(run&&run.status==="approved"); $("run-reopen").hidden=!(run&&run.status==="paid");
@@ -2536,7 +2541,7 @@ function renderRun(){
   var corr="";
   if(run&&run.correcting) corr='<div class="subbox corr"><b>Correcting this pay run</b> · '+esc(run.correcting.reason||"")+'<div class="sub">Change the hours or amounts below, then Approve and Generate. Only employees whose pay changes get a new paystub, marked REVISED. Until you generate, this run is left out of remittance (PD7A) and T4 totals. <button class="linkbtn" data-cancelcorr="1">Cancel the correction</button> (puts the original back)</div></div>';
   else if(run&&run.status==="paid"&&run.versions&&run.versions.length){ var lv=run.versions[run.versions.length-1], rv=run.revised||{}; corr='<div class="subbox sub"><b>Corrected</b> '+esc(new Date(lv.at).toLocaleString("en-CA"))+(lv.reason?" · "+esc(lv.reason):"")+(rv.names&&rv.names.length?" · revised paystubs for "+esc(rv.names.join(", ")):"")+(rv.removed&&rv.removed.length?" · removed: "+esc(rv.removed.join(", ")):"")+". The original version is kept in History.</div>"; }
-  $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"&&hb==="portal"?'<div class="subbox sub">Sent to the client '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client to enter the hours.</div>":""));
+  $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"&&(hb==="portal"||co.portalPer===run.payDate)?'<div class="subbox sub">Sent to the client '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client to enter the hours.</div>":""));
 }
 /* ---- Pay run: the list of pay periods (owner FM, 2026-12-08: "we may go back to multiple periods"; "Yes, tick
    several"): click one to open it; tick several to approve them and make their paystubs in one go, in date order. ---- */
@@ -2612,10 +2617,11 @@ $("run-sheet").addEventListener("click",function(){ var co=CO(), per=curPer(co),
 $("run-remind").addEventListener("click",busy($("run-remind"),async function(){
   var co=CO(), per=curPer(co); if(!per) return; var st=runStatus(co,per);
   if(["approved","paid","nopay"].indexOf(st)>=0){ alert("This pay run is "+(st==="nopay"?"marked No payroll":"already "+st)+", so the client can't change it. Undo that first if the client needs to fill the hours."); return; }
-  var open=portalPer(co), what=periodText(per.start,per.end)+" (pay date "+longDate(per.payDate)+")";
+  var open=hoursBy(co)==="portal"?portalPer(co):chosenPer(co), what=periodText(per.start,per.end)+" (pay date "+longDate(per.payDate)+")";
   if(!open||open.payDate!==per.payDate){
     var dl=deadline(co,per); if(dl<addDays(today(),2)) dl=addDays(today(),2);
-    if(!confirm("Send "+what+" to the client to fill the hours?\n\n• The client portal shows this pay period"+(open?" instead of "+periodText(open.start,open.end):"")+" until you approve it, then it goes back to the next pay period.\n• The client is asked to submit by "+longDate(dl)+".")) return;
+    var hbn=hoursBy(co);
+    if(!confirm("Email the client to enter the hours for "+what+"?\n\n• The email has the link to the client portal, where the client enters the hours"+(hbn==="portal"?"":" for this pay period only (this company stays \""+HB_LABEL[hbn]+"\")")+".\n• The portal shows this pay period"+(open&&hbn==="portal"?" instead of "+periodText(open.start,open.end):"")+" until you approve it"+(hbn==="portal"?", then it goes back to the next pay period":"")+".\n• The client is asked to submit by "+longDate(dl)+".\n• You approve the email before it goes.")) return;
     co.portalPer=per.payDate; co.portalDl=dl; persist();
   }
   var why=await sendReminder(co,per); if(why!==true){ alert("Not sent: "+why); renderRun(); return; }
@@ -2972,25 +2978,44 @@ function renderRemit(){
 $("rem-year").addEventListener("change",renderRemit);
 $("rem-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-pd7a]"); if(!b) return; var co=CO(), y=N($("rem-year").value), m=+b.dataset.pd7a; save(new Blob([await pd7aPdf(co,y,m)],{type:"application/pdf"}),"PD7A_"+y+"_"+p2(m)+"_"+MONTHS[m-1]+"_"+clean(co.name).replace(/\.+$/,"")+".pdf"); });
 $("rem-xls").addEventListener("click",function(){ var co=CO(), y=N($("rem-year").value); save(XL.book([remitSheet(co,y)]),clean(co.name)+" - Remittances "+y+".xlsx"); });
+/* PD7A worksheet laid out like CRA's PD7A voucher: worksheet boxes on top, then the remittance voucher with the same
+   amounts, marked "Do not submit worksheet to CRA" (owner FM, 2026-12-08: "i want the PD7A to be similar to this one").
+   The employee/employer breakdown stays below for the client's records. */
 async function pd7aPdf(co,y,m){
-  var jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), t=monthRemit(co,y,m), ac=hexRgb("#2f5496"), L=40, R=572;
-  function f(st,sz){ doc.setFont("Carlito",st); doc.setFontSize(sz); doc.setTextColor(20,20,20); }
-  function box(x,yy,w,h){ doc.setDrawColor(0,0,0); doc.setLineWidth(1); doc.rect(x,yy,w,h); }
-  doc.setFillColor(ac[0],ac[1],ac[2]); doc.rect(L-4,52,R-L+8,5,"F");
-  f("bold",14); doc.text("PD7A",306,88,{align:"center"});
-  f("normal",10); [co.name,co.addr1,co.addr2,co.bn?"RP "+co.bn:""].filter(Boolean).forEach(function(l,i){ doc.text(l.toUpperCase(),L+12,116+i*14); });
-  var kx=306, kw=200, rows=[["Year",String(y)],["Month",p2(m)+"_"+MONTHS[m-1]],["Current Payment",money(t.total)],["Gross Payroll",Number(Math.round(t.gross)).toLocaleString("en-CA")],["No of Employees",String(t.emps)]];
-  rows.forEach(function(r,i){ var yy=104+i*16; box(kx,yy,140,16); box(kx+140,yy,66,16); f("bold",9.5); doc.text(r[0],kx+3,yy+11.5); f("normal",9.5); doc.text(r[1],kx+203,yy+11.5,{align:"right"}); });
-  doc.setFillColor(ac[0],ac[1],ac[2]); doc.rect(L-4,228,R-L+8,5,"F");
-  f("bold",12); doc.text("Breakdown",306,258,{align:"center"});
-  var bx=105, bw=68, hd=["CPP\nContributions","EI\nPremiums","Tax\nDeductions","Current\nPayment","Gross\nPayroll","No of\nEmployees"], vals=[money(t.cpp+t.cpp2+t.ercpp+t.ercpp2),money(t.ei+t.erei),money(t.tax),money(t.total),money(t.gross),String(t.emps)];
-  hd.forEach(function(h,i){ var x=bx+i*bw; doc.setFillColor(217,217,217); doc.rect(x,272,bw,28,"F"); box(x,272,bw,28); box(x,300,bw,15); f("bold",8); h.split("\n").forEach(function(l,k){ doc.text(l,x+bw/2,283+k*9,{align:"center"}); }); f("normal",9.5); doc.text(vals[i],x+bw-4,311,{align:"right"}); });
-  var hx=["CPP","CPP2","EI","Tax","Total"], ee=[t.cpp,t.cpp2,t.ei,t.tax,r2(t.cpp+t.cpp2+t.ei+t.tax)], er=[t.ercpp,t.ercpp2,t.erei,null,r2(t.ercpp+t.ercpp2+t.erei)];
-  hx.forEach(function(h,i){ var x=bx+i*bw; doc.setFillColor(217,217,217); doc.rect(x,334,bw,22,"F"); box(x,334,bw,22); f("bold",9); doc.text(h,x+bw/2,348,{align:"center"});
-    f("normal",9.5); if(i<4||true){ box(x,356,bw,15); doc.text(money(ee[i]),x+bw-4,367,{align:"right"}); } if(er[i]!=null){ box(x,371,bw,15); doc.text(money(er[i]),x+bw-4,382,{align:"right"}); } });
-  f("bold",10); doc.text("Employee",L+2,367); doc.text("Employer",L+2,382);
-  var tx=bx+4*bw; box(tx,389,bw,15); doc.setLineWidth(.6); doc.line(tx,387,tx+bw,387); f("normal",9.5); doc.text(money(t.total),tx+bw-4,400,{align:"right"});
-  f("normal",8.5); doc.setTextColor(100,100,100); doc.text("Due "+longDate(dueDate(co,y+"-"+p2(m)+"-01"))+" ("+(co.remitter||"Regular")+" remitter). "+t.runs+" pay run(s) with pay dates in "+MONTHS[m-1]+" "+y+".",L,430);
+  var jsPDF=await jsPDFReady, doc=setupDoc(jsPDF), t=monthRemit(co,y,m), L=40, R=572;
+  function f(st,sz,g){ doc.setFont("Carlito",st); doc.setFontSize(sz); g=g==null?20:g; doc.setTextColor(g,g,g); }
+  function box(x,yy,w,h,lw){ doc.setDrawColor(0,0,0); doc.setLineWidth(lw||.8); doc.rect(x,yy,w,h); }
+  function lines(arr,x,yy,step){ arr.forEach(function(l,i){ doc.text(l,x,yy+i*step); }); }
+  var D=function(v){ return "$"+money(v); }, cpp=r2(t.cpp+t.cpp2+t.ercpp+t.ercpp2), ei=r2(t.ei+t.erei), grossD="$"+Number(Math.round(t.gross)).toLocaleString("en-CA");
+  /* watermark first, so the boxes sit on top of it */
+  f("normal",31,222); doc.text("DO NOT SUBMIT WORKSHEET TO CRA",84,418,{angle:9});
+  f("bold",17); doc.text("PD7A (Current Period)",306,66,{align:"center"}); doc.text("WORKSHEET",306,85,{align:"center"});
+  f("normal",12.5,40); doc.text("Use the following information to complete your PD7A Form for",306,112,{align:"center"}); doc.text("the current remittance period",306,128,{align:"center"});
+  var cols=[["CPP contributions"],["EI premiums"],["Tax deductions"],["Current Payment"],["Gross payroll"],["No. of employees in last","pay period"]],
+      vals=[D(cpp),D(ei),D(t.tax),D(t.total),D(t.gross),String(t.emps)], w=(R-L)/6;
+  cols.forEach(function(c,i){ var x=L+i*w; box(x,142,w,46); f("normal",7.5,60); lines(c,x+3,151,8.5); f("normal",12); if(i===5) doc.text(vals[i],x+w/2,181,{align:"center"}); else doc.text(vals[i],x+w-5,181,{align:"right"}); });
+  f("normal",8.5,100); doc.text("Due to CRA by "+longDate(dueDate(co,y+"-"+p2(m)+"-01"))+" ("+(co.remitter||"Regular")+" remitter). "+t.runs+" pay run(s) with pay dates in "+MONTHS[m-1]+" "+y+".",L,202);
+  doc.setDrawColor(0,0,0); doc.setLineWidth(.8); for(var dx=L;dx<R;dx+=7) doc.line(dx,218,Math.min(dx+4,R),218);
+  f("bold",12.5); doc.text("CURRENT SOURCE DEDUCTIONS",306,244,{align:"center"}); doc.text("REMITTANCE VOUCHER",306,259,{align:"center"});
+  /* account number and the CRA-only area */
+  f("normal",7.5,40); doc.text("Account number",300,282); box(300,285,182,24); f("normal",11.5); if(co.bn) doc.text(String(co.bn).toUpperCase(),306,301);
+  box(492,266,80,52); f("normal",7,40); doc.text("Do not use this area",496,275); box(498,284,18,24); box(524,284,18,24); box(542,284,18,24);
+  f("normal",7.5,40); doc.text("Gross payroll in remitting period (dollars only)",364,334); box(360,337,212,24); f("normal",12.5); doc.text(grossD,566,354,{align:"right"});
+  /* company */
+  f("normal",12); lines([co.name,co.addr1,co.addr2].filter(Boolean),L,402,14);
+  /* employees and the period */
+  box(244,376,106,58); f("normal",7,40); lines(["Number of","employees","in last pay","period"],248,386,8.5); box(306,392,36,22); f("normal",12.5); doc.text(String(t.emps),338,408,{align:"right"});
+  box(360,376,212,58); f("normal",7,40); lines(["End of remitting","period for which","deductions were","withheld"],364,386,8.5);
+  f("normal",8,40); doc.text("Year",477,386,{align:"center"}); doc.text("Month",541,386,{align:"center"});
+  box(446,392,62,22); box(522,392,38,22); f("normal",12.5); doc.text(String(y),477,408,{align:"center"}); doc.text(String(m),541,408,{align:"center"});
+  f("bold",7.5,20); doc.text("Amount paid",364,448); box(360,451,212,26,1.8); f("bold",13); doc.text(D(t.total),566,469,{align:"right"});
+  /* breakdown for the client's records */
+  f("bold",10); doc.text("Breakdown (for your records)",L,522);
+  var bx=L+70, bw=(R-bx)/5, hx=["CPP","CPP2","EI","Tax","Total"], ee=[t.cpp,t.cpp2,t.ei,t.tax,r2(t.cpp+t.cpp2+t.ei+t.tax)], er=[t.ercpp,t.ercpp2,t.erei,null,r2(t.ercpp+t.ercpp2+t.erei)];
+  hx.forEach(function(h,i){ var x=bx+i*bw; doc.setFillColor(235,235,235); doc.rect(x,532,bw,18,"F"); box(x,532,bw,18); f("bold",9); doc.text(h,x+bw/2,544,{align:"center"});
+    f("normal",9.5); box(x,550,bw,16); doc.text(money(ee[i]),x+bw-5,561,{align:"right"}); box(x,566,bw,16); if(er[i]!=null) doc.text(money(er[i]),x+bw-5,577,{align:"right"}); });
+  f("bold",9.5); doc.text("Employee",L,561); doc.text("Employer",L,577); doc.text("To remit",L,595);
+  var tx=bx+4*bw; box(tx,584,bw,16); f("bold",9.5); doc.text(money(t.total),tx+bw-5,595,{align:"right"});
   return new Uint8Array(doc.output("arraybuffer"));
 }
 
@@ -3429,7 +3454,7 @@ async function portalSync(quiet){
   for(var i=0;i<cos.length;i++){
     var co=cos[i]; if(co.portalPer&&!chosenPer(co)){ delete co.portalPer; delete co.portalDl; }
     /* only a company whose client enters the hours online gets an open pay period (owner FM, 2026-12-08) */
-    var per=(hoursBy(co)==="portal"&&co.firstStart&&co.firstPay)?portalPer(co):null; coLink(co); if(!per&&hoursBy(co)==="portal") out.noSchedule=(out.noSchedule||[]).concat([co.name]);
+    var per=(co.firstStart&&co.firstPay)?(hoursBy(co)==="portal"?portalPer(co):chosenPer(co)):null; coLink(co); if(!per&&hoursBy(co)==="portal") out.noSchedule=(out.noSchedule||[]).concat([co.name]);
     await portalApi.q(function(c){ return c.from("companies").upsert({id:co.id,name:co.name,freq:co.freq,updated_at:new Date().toISOString()}); });
     if(codeLogin()) await portalApi.q(function(c){ return c.from("company_links").delete().eq("company_id",co.id); });
     else await portalApi.q(function(c){ return c.from("company_links").upsert({company_id:co.id,token:co.portalToken},{onConflict:"company_id"}); });
@@ -3635,7 +3660,10 @@ function remDaysOf(co){ return co.remDays!==""&&co.remDays!=null?N(co.remDays):N
 /* reminders already queued for a company that is now off are cancelled, so nothing goes out */
 async function cancelOffReminders(){
   var off=portalCos().filter(function(c){ return !remOn(c); }).map(function(c){ return c.id; });
-  if(off.length) await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"turnedoff",updated_at:new Date().toISOString()}).in("company_id",off).in("status",["scheduled","approval"]).in("kind",["reminder","followup"]); });
+  /* only automatic ones: an email you sent by hand ("manual:") stays */
+  if(off.length){ var q=await portalApi.q(function(c){ return c.from("mail_outbox").select("id,dedupe").in("company_id",off).in("status",["scheduled","approval"]).in("kind",["reminder","followup"]); })||[];
+    var ids=q.filter(function(r){ return String(r.dedupe||"").indexOf("manual:")!==0; }).map(function(r){ return r.id; });
+    if(ids.length) await portalApi.q(function(c){ return c.from("mail_outbox").update({status:"turnedoff",updated_at:new Date().toISOString()}).in("id",ids).in("status",["scheduled","approval"]); }); }
   /* a pay period sent to the client by hand is open on the portal instead: automatic reminders for another period stop */
   var sent=portalCos().filter(function(c){ return chosenPer(c); });
   for(var i=0;i<sent.length;i++){ var co=sent[i];
@@ -3879,7 +3907,7 @@ async function apprLoad(){
    "i want to see clearly when the system will send the reminder to collect the data and to whom"; "...when the system
    will send the PD7A to clients") ---- */
 function remPlan(co,per){
-  var hb=hoursBy(co); if(hb!=="portal") return {none:hb==="us"?"None: we prepare it":"None: Excel sheet client"};
+  var hb=hoursBy(co), cp0=chosenPer(co); if(hb!=="portal") return {none:hb==="us"?"None: we prepare it":"None: Excel sheet client",why:cp0?"pay period "+shortDate(cp0.payDate)+" was asked by email":""};
   if(co.autoMail!==true) return {none:"Off",why:"turn on in the Setup tab"};
   if(!okEmail(co.remTo)) return {none:"Off",why:"no email in the Setup tab"};
   if(!mailOn()) return {none:"Not sent",why:"office email not set up (Settings)"};
@@ -4538,7 +4566,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="79dfe43206fd";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="61a863d24468";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
