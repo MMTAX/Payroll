@@ -4381,7 +4381,7 @@ render=function(){ _renderNoLock.apply(this,arguments);
   if(cur&&lockedIds()[cur]) LOCK.open=cur;
   var p=$("co-lockpill"); if(p) p.hidden=!(cur&&lockedIds()[cur]);
   if(cur) lockSetupPaint(); };
-if(window.__pc) window.__pc.diskCopy=function(s){ return diskCopy(s); }; /* for the browser tests */
+if(window.__pc){ window.__pc.diskCopy=function(s){ return diskCopy(s); }; window.__pc.cloud=function(){ return CLOUD; }; window.__pc.cloudHash=function(co){ return hashOf(stripSins(co).data); }; } /* for the browser tests */
 
 /* ===================== MMTAX CRM: company names come from the CRM ===================== */
 /* Owner, 2026-11-28: the CRM is the master for company information; "I want the CRM name to replace the payroll".
@@ -4580,7 +4580,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="3de400e5278b";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="a78f846158e1";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
