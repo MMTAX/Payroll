@@ -309,6 +309,7 @@ function vacFs(pct,mode,eff,dis,isNew){
   if(pct&&!o.some(function(x){return x[0]===pct;})) o.push([pct,pct+"%"]);
   var m=[["Each pay","Paid on every paycheque"],["Accrue","Banked: paid when vacation is taken"],["Salary continues","Salary continues during vacation"]];
   if(isNew) m.unshift(["","Let my accountant decide"]);
+  if(mode==="None") m.push(["None","No vacation pay (exempt job)"]);
   var sel=function(k,list,v){ return '<select data-k="'+k+'"'+dis+">"+list.map(function(x){ return '<option value="'+esc(x[0])+'"'+(x[0]===v?" selected":"")+">"+esc(x[1])+"</option>"; }).join("")+"</select>"; };
   return '<div class="fs"><h4>Vacation pay</h4><div class="g2"><label>Vacation rate'+sel("vacPct",o,pct)+'</label><label>How it is paid'+sel("vacMode",m,mode||"")+'</label>'+
     '<p class="sub full" style="margin:0">Ontario requires at least 4% (6% after 5 years). Paying it on every paycheque needs the employee\'s written agreement.</p></div></div>'; }
@@ -435,14 +436,17 @@ window.addEventListener("beforeunload",function(e){ if(st.dirty){ e.preventDefau
 if(!api){ show("v-setup"); } else start().catch(function(x){ show("v-login"); $("l-err").textContent=x.message; });
 })();
 </script>
-<script>window.__BUILD="c597d4cb2db1";window.__APPKEY="portal";window.__VURL="version.json";
+<script>window.__BUILD="b8ac8ace4310";window.__APPKEY="portal";window.__VURL="version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
   ["keydown","input","pointerdown","wheel","touchstart"].forEach(function(e){ addEventListener(e,function(){ last=Date.now(); },true); });
   function safe(){
     if(Date.now()-last<15000) return false;
-    var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+    /* a cursor left in a box kept an old copy running for a day, with old rules (owner FM, 2026-12-09: a client got an
+       email without approval). The office page saves as you type, so it also updates when hidden or idle 2 minutes. */
+    var a=document.activeElement, idle=document.hidden||Date.now()-last>120000;
+    if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!(APP==="office"&&idle)) return false;
     try{ if(window.__portalBusy&&window.__portalBusy()) return false; }catch(e){}
     return true; }
   function tried(v){ try{ var t=JSON.parse(sessionStorage.getItem("upd_"+APP)||"null"); return t&&t.v===v&&Date.now()-t.at<600000; }catch(e){ return false; } }
