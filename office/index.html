@@ -244,9 +244,9 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <button type="button" id="nav-dash" data-nav="dash"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</button>
       <button type="button" id="nav-set" data-nav="set"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</button></div>
     <div class="navgroup"><div class="navtitle">Backup</div>
-      <button type="button" id="bk-save"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download backup</button>
+      <button type="button" id="bk-save"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3 3 0 0 0 6 19z"/><path d="M12 12v6"/><path d="m9 15 3-3 3 3"/></svg>Back up now</button>
       <button type="button" id="bk-load"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Restore</button>
-      <button type="button" id="dash-archive" title="One ZIP with a folder per company: payroll file (Excel), backup, every paystub and every PD7A"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>Archive all companies (ZIP)</button></div>
+      <button type="button" id="dash-archive" title="One ZIP with a folder per company: payroll file (Excel), every paystub and every PD7A (the backup itself is only in SharePoint)"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>Archive all companies (ZIP)</button></div>
   </nav>
   <div class="me"><span class="pill ok" id="cloud-badge" hidden></span><span class="sub">Ontario payroll · CRA rates 2026 and 2027</span></div>
   <input type="file" id="bk-file" accept=".json,application/json" hidden>
@@ -258,6 +258,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
   <section id="v-dash">
     <div class="pagehead"><h1>Dashboard</h1><span class="sub">All client companies</span></div>
     <div id="arrivals" class="subbox" hidden></div>
+    <div id="bk-warn" class="subbox" hidden style="border-color:var(--bad);background:var(--bad-bg);color:var(--bad);margin-bottom:12px"></div>
     <div class="kpis">
       <!-- owner FM, 2026-12-08: "make these clickable" -->
       <button type="button" class="kpi" data-kpi="all"><span>Companies</span><b id="k-co">0</b></button>
@@ -381,7 +382,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     </div>
 
     <div class="panel co-pane" id="co-hist" hidden>
-      <div class="phead"><strong>Pay runs</strong><div class="actions right"><button type="button" class="ghost sm" id="hist-json">Company backup (.json)</button><button type="button" class="sm" id="hist-file">Company payroll file (Excel)</button></div></div>
+      <div class="phead"><strong>Pay runs</strong><div class="actions right"><!-- owner FM, 2026-12-09: backups only in SharePoint, so no Company backup (.json) download --><button type="button" class="sm" id="hist-file">Company payroll file (Excel)</button></div></div>
       <div class="tbl"><table><thead><tr><th>Pay date</th><th>Period</th><th class="num">Employees</th><th class="num">Gross</th><th class="num">Net</th><th class="num">To CRA</th><th></th></tr></thead><tbody id="hist-rows"></tbody></table></div>
       <p class="foot" style="margin-top:8px">The company payroll file has the company, employees, every pay line, monthly remittances and T4 data. Paystubs are re-created exactly from the saved records whenever you need copies. Corrected runs keep their original version: use <b>Original stubs</b> to get the paystubs as first issued; the Corrections sheet in the payroll file lists every change.</p>
     </div>
@@ -487,6 +488,21 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div id="crm-sqlbox" hidden style="margin-top:10px"><label>Script (already copied)<textarea id="crm-sqltext" rows="4" readonly style="font-family:monospace;font-size:11px"></textarea></label></div>
       <div class="tbl" style="margin-top:12px;max-height:420px;overflow:auto"><table><thead><tr><th>Payroll company</th><th>Company in the CRM</th><th>Status</th></tr></thead><tbody id="crm-rows"></tbody></table></div>
     </div>
+    <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:22px">Backups (SharePoint)</h3>
+    <div class="subbox" id="bk-box"><div id="bk-status" style="margin-bottom:8px"></div>
+      <p class="sub" style="margin:0 0 8px">Backups are saved only in SharePoint, on the private <b>MMTAX CRM Backups</b> site, never on a computer: every night automatically, and right away when someone clicks <b>Back up now</b>. A backup holds every company, employee and pay run and the office settings. No SINs and no passwords. Backups are never deleted.</p>
+      <ol class="steps" style="margin:0 0 10px 18px;padding:0;line-height:1.7">
+        <li>Once for the office: click <b>Copy the backup script</b>, paste it in Supabase › SQL Editor › New query and click <b>Run</b>.</li>
+        <li>Enter the backup app ID, its secret and the SharePoint site link (the same as BACKUP_CLIENT_ID, BACKUP_CLIENT_SECRET and BACKUP_SHAREPOINT_SITE in the CRM), then click <b>Save the backup settings</b>.</li>
+        <li>Click <b>Back up now</b> to check it works.</li></ol>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <label>Backup app ID (Application (client) ID)<input id="bk-client" placeholder="1a2b3c4d-…" autocomplete="off"></label>
+        <label>Backup app secret (used once, not saved here)<input id="bk-secret" type="password" autocomplete="off" placeholder="leave blank to keep the saved secret"></label>
+        <label>SharePoint site link<input id="bk-site" placeholder="https://yourfirm.sharepoint.com/sites/…" autocomplete="off"></label>
+        <label>Folder on that site<input id="bk-folder" placeholder="Payroll Centre" autocomplete="off"></label></div>
+      <div class="actions" style="margin-top:10px"><button type="button" class="ghost sm" id="bk-sql">Copy the backup script</button><button type="button" class="sm" id="bk-setsave">Save the backup settings</button><button type="button" class="ghost sm" id="bk-now2">Back up now</button></div>
+      <div id="bk-sqlbox" hidden style="margin-top:10px"><label>Script (already copied)<textarea id="bk-sqltext" rows="4" readonly style="font-family:monospace;font-size:11px"></textarea></label></div>
+    </div>
     <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:22px">Shared records for the whole office</h3>
     <div class="subbox"><div id="cl-status" style="margin-bottom:8px"></div>
       <p class="sub" style="margin:0 0 8px">With shared records on, every company, employee and pay run is kept in your Supabase database, so everyone who signs in sees and updates the same records. SINs are stored encrypted, and every change is logged with who made it.</p>
@@ -535,7 +551,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div><label>Deadline-day reminder: subject<input id="st-fupSubj"></label><label style="margin-top:8px">Message, use {link}<textarea id="st-fupBody" rows="7"></textarea></label></div>
       <div><label>PD7A email: subject<input id="st-pdSubj"></label><label style="margin-top:8px">Message<textarea id="st-pdBody" rows="7"></textarea></label><div class="foot">PD7A emails can use {company}, {contact}, {month}, {total}, {due}, {gross}, {emps}, {firm}.</div></div>
     </div>
-    <p class="foot" style="margin-top:14px">All payroll records are kept in this browser on this computer (IndexedDB). Download a backup regularly and keep it with your client files; Restore brings it back on any computer. Use the same browser each time.</p>
+    <p class="foot" style="margin-top:14px">With shared records on, nothing is kept on this computer: the records are read online each time the page opens (owner FM, 2026-12-09). Backups are saved only in SharePoint (Settings › Backups). Restore takes a backup file from SharePoint.</p>
   </section>
   <div id="toast" class="toast" hidden></div>
 </div>
@@ -1465,6 +1481,223 @@ end $fn$;
 revoke all on function public.pc_crm_push_counts(int, int, int) from public, anon;
 grant execute on function public.pc_crm_push_counts(int, int, int) to authenticated;
 </script>
+<script id="bk-script" type="text/plain">-- =====================================================================
+-- Payroll Centre: backups to SharePoint (the private "MMTAX CRM Backups" site)
+-- Owner FM, 2026-12-09: "i want everything to be just online, and the backup copy to be only saved in the
+-- sharepoint"; "i want to use the MMTAX CRM Backups"; every night automatically, and right away when someone
+-- clicks Back up now. It uses the CRM's backup app in Microsoft 365 ("MMTAX CRM Backup", Sites.Selected: it may
+-- write to that private site only). Its ID and secret are kept encrypted in Supabase Vault.
+-- A backup holds the shared records (companies, employees, pay runs) and the office settings. No SINs
+-- (they are in a separate table and never leave it), and no passwords or keys. Backups are never deleted.
+-- Paste everything into Supabase > SQL Editor > New query, then click Run.
+-- If Supabase asks about RLS, choose "Run without RLS". Safe to run again.
+-- =====================================================================
+
+create extension if not exists pg_cron;
+create extension if not exists http with schema extensions;
+
+-- every backup attempt (nightly or by a person): when, who, the file, or the reason it failed
+create table if not exists public.pc_backup_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  kind text not null,             -- 'nightly', 'now' (a person clicked) or 'computer' (a computer's own copy before sharing)
+  who text,
+  ok boolean not null,
+  file text,
+  bytes int,
+  err text
+);
+alter table public.pc_backup_log enable row level security;
+revoke all on public.pc_backup_log from anon, authenticated;
+
+-- reads one backup setting from Vault (server only)
+create or replace function public.bk_secret(p text) returns text
+language sql stable security definer set search_path = public as $fn$
+  select decrypted_secret from vault.decrypted_secrets where name = p limit 1
+$fn$;
+revoke all on function public.bk_secret(text) from public, anon, authenticated;
+
+create or replace function public.bk_vault_put(p_name text, p_value text, p_note text) returns void
+language plpgsql security definer set search_path = public as $fn$
+declare sid uuid;
+begin
+  select id into sid from vault.secrets where name = p_name;
+  if sid is null then perform vault.create_secret(p_value, p_name, p_note);
+  else perform vault.update_secret(sid, p_value); end if;
+end $fn$;
+revoke all on function public.bk_vault_put(text, text, text) from public, anon, authenticated;
+
+-- the owner saves the backup app (a blank secret keeps the one already saved)
+create or replace function public.pc_backup_save(p_client text, p_secret text, p_site text, p_folder text) returns jsonb
+language plpgsql security definer set search_path = public as $fn$
+declare c text := lower(trim(coalesce(p_client, ''))); s text := trim(coalesce(p_secret, ''));
+  u text := regexp_replace(regexp_replace(trim(coalesce(p_site, '')), '[?#].*$', ''), '/+$', '');
+  f text := regexp_replace(regexp_replace(trim(coalesce(p_folder, '')), '\s*/\s*', '/', 'g'), '^/+|/+$', '', 'g');
+begin
+  if not public.is_owner() then raise exception 'Only the owner can change the backup settings.'; end if;
+  if c !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'The Application (client) ID looks like 8-4-4-4-12 letters and numbers, for example 1a2b3c4d-1111-2222-3333-123456789abc.';
+  end if;
+  u := coalesce(substring(u from '(?i)^(https://[a-z0-9-]+\.sharepoint\.com/sites/[^/]+)'), u); /* a link to a page or library of the site is fine */
+  if u !~* '^https://[a-z0-9-]+\.sharepoint\.com/sites/[^/]+$' then
+    raise exception 'Paste the SharePoint site link, for example https://yourfirm.sharepoint.com/sites/MMTAXCRMBackups';
+  end if;
+  if f = '' then f := 'Payroll Centre'; end if;
+  if f ~ '[\\:*?"<>|#%]' or length(f) > 120 then raise exception 'The folder name can only have letters, numbers, spaces, dashes and /.'; end if;
+  if s = '' and public.bk_secret('bk_secret') is null then raise exception 'Paste the client secret of the backup app.'; end if;
+  if s <> '' and length(s) < 20 then raise exception 'This secret is too short: a Microsoft client secret has about 40 characters (copy the Value, not the Secret ID).'; end if;
+  if public.ms_secret('ms_tenant') is null then raise exception 'Set up the Microsoft 365 email first (Settings > Email): the backups use the same Microsoft tenant.'; end if;
+  perform public.bk_vault_put('bk_client', c, 'Payroll Centre backups: Microsoft app ID');
+  perform public.bk_vault_put('bk_site', u, 'Payroll Centre backups: SharePoint site');
+  perform public.bk_vault_put('bk_folder', f, 'Payroll Centre backups: folder');
+  if s <> '' then perform public.bk_vault_put('bk_secret', s, 'Payroll Centre backups: Microsoft app secret'); end if;
+  insert into public.pc_audit (who, action) values (public.my_email(), 'Backup settings saved (' || u || ' / ' || f || ')');
+  return jsonb_build_object('client', c, 'site', u, 'folder', f, 'secret', true);
+end $fn$;
+revoke all on function public.pc_backup_save(text, text, text, text) from public, anon;
+grant execute on function public.pc_backup_save(text, text, text, text) to authenticated;
+
+-- what is set up and how the last backups went (the secret itself is never returned)
+create or replace function public.pc_backup_info() returns jsonb
+language plpgsql stable security definer set search_path = public as $fn$
+declare last jsonb; lastok jsonb;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  select to_jsonb(l) - 'id' into last from public.pc_backup_log l where kind <> 'computer' order by at desc limit 1;
+  select to_jsonb(l) - 'id' into lastok from public.pc_backup_log l where kind <> 'computer' and ok order by at desc limit 1;
+  return jsonb_build_object('client', public.bk_secret('bk_client'), 'secret', public.bk_secret('bk_secret') is not null,
+    'site', public.bk_secret('bk_site'), 'folder', coalesce(public.bk_secret('bk_folder'), 'Payroll Centre'),
+    'ready', public.bk_secret('bk_client') is not null and public.bk_secret('bk_secret') is not null and public.bk_secret('bk_site') is not null,
+    'last', last, 'lastOk', lastok);
+end $fn$;
+revoke all on function public.pc_backup_info() from public, anon;
+grant execute on function public.pc_backup_info() to authenticated;
+
+-- one path segment for a Graph URL (spaces as %20)
+create or replace function public.bk_enc(p text) returns text
+language sql immutable set search_path = public, extensions as $fn$
+  select replace(extensions.urlencode(p), '+', '%20')
+$fn$;
+revoke all on function public.bk_enc(text) from public, anon, authenticated;
+
+-- one call to Microsoft Graph; stops with a plain message when Microsoft refuses
+create or replace function public.bk_graph(p_method text, p_url text, p_token text, p_type text, p_body text, p_ok int[] default array[200, 201]) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare r extensions.http_response;
+begin
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '60');
+  r := extensions.http((p_method, p_url, array[extensions.http_header('Authorization', 'Bearer ' || p_token)], p_type, p_body)::extensions.http_request);
+  if not (r.status = any(p_ok)) then
+    raise exception '%', case
+      when r.status in (401, 403) then 'Microsoft refused to save in SharePoint (' || r.status || '): check that the backup app may write to this site.'
+      when r.status = 404 then 'SharePoint did not find the site or folder (404): check the site link in Settings > Backups.'
+      else 'SharePoint answered ' || r.status || ': ' || left(coalesce(r.content, ''), 200) end;
+  end if;
+  return case when coalesce(r.content, '') ~ '^\s*\{' then r.content::jsonb else '{}'::jsonb end;
+end $fn$;
+revoke all on function public.bk_graph(text, text, text, text, text, int[]) from public, anon, authenticated;
+
+-- saves one file in the backup folder (sub = an extra folder inside it, or null) and returns its path
+create or replace function public.bk_upload(p_sub text, p_name text, p_body text) returns text
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare g text := 'https://graph.microsoft.com/v1.0'; r extensions.http_response; tok text; site text; host text; spath text;
+  sid text; did text; folder text; parts text[]; made text := ''; p text; fpath text;
+begin
+  if public.bk_secret('bk_client') is null or public.bk_secret('bk_secret') is null or public.bk_secret('bk_site') is null then
+    raise exception 'Backups to SharePoint are not set up yet (Settings > Backups).';
+  end if;
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '20');
+  r := extensions.http_post('https://login.microsoftonline.com/' || public.ms_secret('ms_tenant') || '/oauth2/v2.0/token',
+    'client_id=' || extensions.urlencode(public.bk_secret('bk_client'))
+      || '&client_secret=' || extensions.urlencode(public.bk_secret('bk_secret'))
+      || '&scope=' || extensions.urlencode('https://graph.microsoft.com/.default') || '&grant_type=client_credentials',
+    'application/x-www-form-urlencoded');
+  if r.status <> 200 then raise exception 'Microsoft sign-in for backups failed (%): check the backup app ID and secret in Settings > Backups.', r.status; end if;
+  tok := r.content::jsonb ->> 'access_token';
+  site := public.bk_secret('bk_site'); host := substring(site from '^https://([^/]+)'); spath := substring(site from '^https://[^/]+(/.*)$');
+  sid := public.bk_graph('GET', g || '/sites/' || host || ':' || spath, tok, null, null) ->> 'id';
+  did := public.bk_graph('GET', g || '/sites/' || sid || '/drive', tok, null, null) ->> 'id';
+  folder := coalesce(public.bk_secret('bk_folder'), 'Payroll Centre') || coalesce('/' || nullif(p_sub, ''), '');
+  parts := string_to_array(folder, '/');
+  foreach p in array parts loop
+    perform public.bk_graph('POST', g || '/drives/' || did || case when made = '' then '/root' else '/root:/' || made || ':' end || '/children', tok,
+      'application/json', jsonb_build_object('name', p, 'folder', '{}'::jsonb, '@microsoft.graph.conflictBehavior', 'fail')::text, array[200, 201, 409]);
+    made := made || case when made = '' then '' else '/' end || public.bk_enc(p);
+  end loop;
+  fpath := made || '/' || public.bk_enc(p_name);
+  perform public.bk_graph('PUT', g || '/drives/' || did || '/root:/' || fpath || ':/content', tok, 'application/json', p_body);
+  return folder || '/' || p_name;
+end $fn$;
+revoke all on function public.bk_upload(text, text, text) from public, anon, authenticated;
+
+-- the backup itself: shared records + office settings (no SINs, no passwords or keys)
+create or replace function public.bk_run(p_kind text, p_who text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $fn$
+declare body text; fname text; path text;
+begin
+  body := jsonb_build_object(
+    'payrollCentre', 1, 'ver', 1, 'backupAt', now(),
+    'note', 'Payroll Centre backup (shared records). No SINs. Restore: Payroll Centre > Restore, choose this file.',
+    'settings', coalesce((select data - array['pw', 'msSecret', 'sbKey', 'sbUrl', 'cloud', 'cloudAt'] from public.pc_settings where id = 1), '{}'::jsonb),
+    'companies', coalesce((select jsonb_agg(data || jsonb_build_object('id', id) order by lower(coalesce(data ->> 'name', '')), id) from public.pc_companies), '[]'::jsonb)
+  )::text;
+  fname := 'Payroll Centre backup ' || to_char(now() at time zone 'America/Toronto', 'YYYY-MM-DD HH24MI') || '.json';
+  begin
+    path := public.bk_upload(null, fname, body);
+  exception when others then
+    insert into public.pc_backup_log (kind, who, ok, err) values (p_kind, p_who, false, sqlerrm);
+    return jsonb_build_object('ok', false, 'err', sqlerrm);
+  end;
+  insert into public.pc_backup_log (kind, who, ok, file, bytes) values (p_kind, p_who, true, path, octet_length(body));
+  return jsonb_build_object('ok', true, 'file', path, 'bytes', octet_length(body), 'at', now());
+end $fn$;
+revoke all on function public.bk_run(text, text) from public, anon, authenticated;
+
+-- "Back up now" (anyone on the office team)
+create or replace function public.pc_backup_now() returns jsonb
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  return public.bk_run('now', public.my_email());
+end $fn$;
+revoke all on function public.pc_backup_now() from public, anon;
+grant execute on function public.pc_backup_now() to authenticated;
+
+-- a computer's own records before it switches to the shared records (instead of a download on that computer)
+create or replace function public.pc_backup_upload(p_body jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $fn$
+declare fname text; path text; body text;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  body := p_body::text;
+  if body ~ '"sin"\s*:\s*"[^"]' then raise exception 'This copy still has SINs: it was not saved.'; end if;
+  fname := 'Computer copy before sharing ' || to_char(now() at time zone 'America/Toronto', 'YYYY-MM-DD HH24MISS') || '.json';
+  begin
+    path := public.bk_upload('Computer copies', fname, body);
+  exception when others then
+    insert into public.pc_backup_log (kind, who, ok, err) values ('computer', public.my_email(), false, sqlerrm);
+    return jsonb_build_object('ok', false, 'err', sqlerrm);
+  end;
+  insert into public.pc_backup_log (kind, who, ok, file, bytes) values ('computer', public.my_email(), true, path, octet_length(body));
+  return jsonb_build_object('ok', true, 'file', path);
+end $fn$;
+revoke all on function public.pc_backup_upload(jsonb) from public, anon;
+grant execute on function public.pc_backup_upload(jsonb) to authenticated;
+
+-- every hour: once a night (from 2 a.m. Ontario time) make the nightly backup; if it fails, try again the next hour
+create or replace function public.pc_backup_tick() returns void
+language plpgsql security definer set search_path = public as $fn$
+declare cut timestamptz := ((date_trunc('day', now() at time zone 'America/Toronto') + interval '2 hours') at time zone 'America/Toronto');
+begin
+  if now() < cut then cut := cut - interval '1 day'; end if;
+  if public.bk_secret('bk_client') is null or public.bk_secret('bk_secret') is null or public.bk_secret('bk_site') is null then return; end if;
+  if exists (select 1 from public.pc_backup_log where kind = 'nightly' and ok and at >= cut) then return; end if;
+  perform public.bk_run('nightly', 'nightly backup');
+end $fn$;
+revoke all on function public.pc_backup_tick() from public, anon, authenticated;
+
+select cron.schedule('payroll-backup', '17 * * * *', 'select public.pc_backup_tick()');
+</script>
 <script id="base-sql" type="text/plain">-- =====================================================================
 -- Client Payroll Portal: database setup (run once in Supabase > SQL Editor)
 -- Clients only ever see their own company. Rates, tax settings, SINs and
@@ -1901,6 +2134,7 @@ async function loadStore(){
   try{ var d=await idb(); var v=await new Promise(function(res,rej){ var t=d.transaction("kv").objectStore("kv").get("store"); t.onsuccess=function(){res(t.result);}; t.onerror=function(){rej(t.error);}; }); if(v) store=v; }
   catch(e){ try{ var s=localStorage.getItem(DB_NAME); if(s) store=JSON.parse(s); }catch(e2){} }
   store.companies=store.companies||[]; store.settings=store.settings||{};
+  if(typeof cloudWipeOld==="function") await cloudWipeOld(); /* online only: an old copy on this computer is wiped (owner FM, 2026-12-09) */
 }
 var saveT=null, saving=Promise.resolve();
 function diskCopy(s){ return JSON.parse(JSON.stringify(s)); }
@@ -2975,7 +3209,7 @@ function deletePayRun(co,run){ if(!run) return;
   if(keys.length&&typeof portalApi!=="undefined") portalApi.session().then(function(ss){ if(ss) return portalApi.q(function(c){ return c.from("portal_docs").delete().eq("company_id",co.id).in("doc_key",keys); }); }).catch(function(e){ console.error(e); });
 }
 $("hist-file").addEventListener("click",function(){ var co=CO(); save(companyWorkbook(co),clean(co.name)+" - Payroll file "+today()+".xlsx"); });
-$("hist-json").addEventListener("click",function(){ var co=CO(); save(new Blob([JSON.stringify({payrollCentre:1,company:noSinCo(co)},null,1)],{type:"application/json"}),clean(co.name)+" - Payroll backup "+today()+".json"); });
+/* owner FM, 2026-12-09: "the backup copy to be only saved in the sharepoint": no Company backup (.json) download */
 
 /* ===================== REMITTANCES / PD7A ===================== */
 function yearsOf(co){ var ys={}; ys[yearOf(today())]=1; (co.runs||[]).forEach(function(r){ ys[yearOf(r.payDate)]=1; }); return Object.keys(ys).map(Number).sort(function(a,b){return b-a;}); }
@@ -3219,7 +3453,7 @@ async function archiveAll(btn){
   for(var i=0;i<cos.length;i++){ var co=cos[i], dir=clean(co.name).replace(/\.+$/,"")||co.id; if(used[dir]) dir+=" ("+co.id+")"; used[dir]=1;
     btn.textContent="Working… "+(i+1)+"/"+cos.length;
     files.push({name:dir+"/"+dir+" - Payroll file.xlsx",data:await b2u(companyWorkbook(co))});
-    files.push({name:dir+"/"+dir+" - Backup.json",data:JSON.stringify({payrollCentre:1,company:noSinCo(co)},null,1)});
+    /* no backup .json in the ZIP: backups are only in SharePoint (owner FM, 2026-12-09) */
     var runs=(co.runs||[]).filter(function(r){return r.status==="paid"&&r.results;});
     for(var j=0;j<runs.length;j++){ var r=runs[j], y=yearOf(r.payDate), st=await runStubs(co,r);
       st.forEach(function(s){ files.push({name:dir+"/"+y+"/Pay stubs/"+r.payDate+"/"+s.name,data:s.bytes}); });
@@ -3244,12 +3478,13 @@ var SET_F=["firm","firmEmail","pw","deadlineDays","remindDays","remSubj","remBod
 function renderSettings(){ SET_F.forEach(function(k){ $("st-"+k).value=store.settings[k]!=null?store.settings[k]:DEF_SET[k]; }); }
 SET_F.forEach(function(k){ $("st-"+k).addEventListener("input",function(){ store.settings[k]=this.value; persist(); }); });
 $("st-reset").addEventListener("click",function(){ if(!confirm("Reset the email wording to the defaults?")) return; ["remSubj","remBody","coSubj","coBody","empSubj","empBody"].forEach(function(k){ delete store.settings[k]; }); persist(); renderSettings(); });
-$("bk-save").addEventListener("click",async function(){ await persistNow(); save(new Blob([JSON.stringify(noSinStore(store))],{type:"application/json"}),"Payroll Centre backup "+today()+".json"); });
+/* Back up now (bk-save) saves the backup in SharePoint: see backup.js (owner FM, 2026-12-09) */
 $("bk-load").addEventListener("click",function(){ $("bk-file").click(); });
 $("bk-file").addEventListener("change",async function(){ var f=this.files[0]; this.value=""; if(!f) return;
   try{ var d=JSON.parse(await f.text());
     if(d.payrollCentre&&d.company){ var ex=store.companies.findIndex(function(c){return c.id===d.company.id;}); if(ex>=0){ if(!confirm("Replace "+store.companies[ex].name+" with the copy in this file?")) return; keepSins([store.companies[ex]],[d.company]); store.companies[ex]=d.company; } else store.companies.push(d.company); }
-    else if(Array.isArray(d.companies)){ if(!confirm("Replace everything in the Payroll Centre with this backup ("+d.companies.length+" companies)?")) return; keepSins(store.companies,d.companies); store=d; store.settings=store.settings||{}; }
+    else if(Array.isArray(d.companies)){ if(!confirm("Replace everything in the Payroll Centre with this backup ("+d.companies.length+" companies)?")) return; keepSins(store.companies,d.companies); var keepLocal={}; LOCAL_SET.forEach(function(k){ if(store.settings[k]!=null) keepLocal[k]=store.settings[k]; }); /* this computer stays connected (a SharePoint backup has no connection settings) */
+      d.settings=Object.assign({},d.settings||{},keepLocal); delete d.cloudVers; delete d.cloudSetVer; store.companies=d.companies; store.settings=d.settings; }
     else throw new Error("not a Payroll Centre backup");
     await persistNow(); view.page="dash"; render(); msg("Backup restored.","ok");
   }catch(e){ alert("That file is not a Payroll Centre backup."); } });
@@ -4079,7 +4314,7 @@ CLOUD.role=null;
 async function loadRole(){ try{ var s=await portalApi.session(); if(!s){ CLOUD.role=null; return; } var r=await portalApi.q(function(c){ return c.from("admins").select("email,role"); }); var me=r.find(function(x){ return x.email.toLowerCase()===s.email.toLowerCase(); }); CLOUD.role=me?(me.role||"owner"):null; }catch(e){ CLOUD.role=null; } applyRole(); if(!$("v-set").hidden) renderTeam(); }
 function isStaff(){ return CLOUD.role==="staff"; }
 function applyRole(){ var staff=isStaff(), pg=$("v-set"); if(!pg) return;
-  var keep=["pt-ms","pt-email","pt-pw","pt-signin","pt-out","pt-notify","cl-on","cl-log"];
+  var keep=["pt-ms","pt-email","pt-pw","pt-signin","pt-out","pt-notify","cl-on","cl-log","bk-now2"]; /* staff may click Back up now (owner FM, 2026-12-09) */
   pg.querySelectorAll("input,select,textarea,button").forEach(function(el){ if(keep.indexOf(el.id)>=0||el.closest("#cl-logbox")) return; if(staff){ if(!el.dataset.roleLock){ el.dataset.roleLock=el.disabled?"was":"1"; } el.disabled=true; } else if(el.dataset.roleLock){ if(el.dataset.roleLock==="1") el.disabled=false; delete el.dataset.roleLock; } });
   var b=$("role-note"); if(b){ b.hidden=!staff; b.innerHTML=staff?'<b>View only.</b> Settings and team members can only be changed by the owner. You can sign in, use the shared records and see who changed what.':""; }
   var d=$("cs-del"); if(d) d.hidden=staff;
@@ -4231,10 +4466,23 @@ document.addEventListener("focusout",function(){ if(CLOUD.pendingRender){ setTim
 var _persistNowLocal=persistNow;
 persistNow=async function(){ await _persistNowLocal(); if(cloudOn()){ clearTimeout(CLOUD.timer); CLOUD.timer=setTimeout(cloudSync,800); } };
 var _diskCopy=diskCopy;
-diskCopy=function(s){ var c=_diskCopy(s); if(s.settings&&s.settings.cloud==="1") (c.companies||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ delete e.sin; }); });
+/* Owner FM, 2026-12-09: "i want everything to be just online": with shared records on, this computer keeps only how to
+   connect (LOCAL_SET), never companies, employees, pay runs or office settings. They are read online each time. */
+function onlineOnly(s){ var keep={}; LOCAL_SET.forEach(function(k){ if(s.settings&&s.settings[k]!=null) keep[k]=s.settings[k]; }); return {ver:s.ver||1,companies:[],settings:keep,cloudVers:{},cloudSetVer:0}; }
+diskCopy=function(s){ if(s.settings&&s.settings.cloud==="1") return onlineOnly(s);
+  var c=_diskCopy(s); if(s.settings&&s.settings.cloud==="1") (c.companies||[]).forEach(function(co){ (co.employees||[]).forEach(function(e){ delete e.sin; }); });
   /* a locked company is never kept on this computer's disk (owner FM, 2026-12-07) */
   var L=lockedIds(); if(Object.keys(L).length){ c.companies=(c.companies||[]).filter(function(co){ return !L[co.id]; }); if(c.cloudVers) Object.keys(L).forEach(function(id){ delete c.cloudVers[id]; }); }
   return c; };
+/* on start: a computer on the shared records starts empty and wipes any copy an older version kept on its disk */
+/* (called at the end of loadStore in core.js: it runs before anything else reads the records) */
+async function cloudWipeOld(){
+  if(store.settings.cloud==="1"){ var had=store.companies.length||Object.keys(store.cloudVers||{}).length; store=onlineOnly(store);
+    if(had) await _persistNowLocal(); try{ localStorage.removeItem(DB_NAME); }catch(e){} } }
+/* closing the page while a change is not saved online yet: ask first */
+window.addEventListener("beforeunload",function(ev){ if(!cloudOn()||!CLOUD.started) return;
+  var pending=CLOUD.busy||store.companies.some(function(co){ return hashOf(stripSins(co).data)!==CLOUD.hash[co.id]; });
+  if(pending){ if(!CLOUD.busy) cloudSync(); ev.preventDefault(); ev.returnValue=""; } });
 setInterval(function(){ if(cloudOn()&&!document.hidden) cloudSync(); },15000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden&&cloudOn()) cloudSync(); });
 
@@ -4246,8 +4494,8 @@ async function cloudEnable(){
   catch(e){ alert("Shared records aren't set up in Supabase yet. Click \"Copy the shared-records script\", run it in Supabase › SQL Editor, then try again."); return; }
   var local=store.companies.filter(function(c){ return (c.name||"").trim(); });
   if(list.length){
-    if(!confirm("The office already has shared records ("+list.length+" companies).\n\nThis computer will switch to them."+(local.length?" A backup of what's on this computer now is downloaded first, just in case.":"")+"\n\nContinue?")) return;
-    if(local.length) save(new Blob([JSON.stringify(store)],{type:"application/json"}),"Payroll Centre - this computer before sharing "+today()+".json");
+    if(!confirm("The office already has shared records ("+list.length+" companies).\n\nThis computer will switch to them."+(local.length?" A copy of what's on this computer now is saved in SharePoint first, just in case.":"")+"\n\nContinue?")) return;
+    if(local.length){ var up=await computerCopyToSharePoint(); if(!up.ok){ alert("This computer's own records could not be saved in SharePoint ("+up.err+"), so nothing was changed. Set up Settings › Backups, then try again."); return; } }
     store.companies=[]; CLOUD.vers={}; CLOUD.hash={}; CLOUD.sinHash={}; CLOUD.setVer=0; CLOUD.setHash="";
     store.settings.cloud="1"; store.settings.cloudAt=new Date().toISOString();
     var rows=await portalApi.q(function(c){ return c.from("pc_settings").select("version").eq("id",1); }); if(rows.length&&rows[0].version>0) await cloudPullSettings(true); else CLOUD.setHash="";
@@ -4264,7 +4512,7 @@ async function cloudAuto(){
   try{ if(!(await portalApi.session())) return; var list=await portalApi.q(function(c){ return c.from("pc_companies").select("id"); });
     var local=store.companies.filter(function(c){ return (c.name||"").trim(); });
     if(local.length&&!list.length) return; /* office records empty: the owner turns them on from this computer's records */
-    if(local.length) save(new Blob([JSON.stringify(store)],{type:"application/json"}),"Payroll Centre - this computer before sharing "+today()+".json");
+    if(local.length){ var up=await computerCopyToSharePoint(); if(!up.ok){ msg("This computer has its own records: they could not be saved in SharePoint ("+up.err+"), so it was not switched to the office's records yet. Set up Settings › Backups.",""); return; } }
     store.companies=[];
     store.settings.cloud="1"; store.settings.cloudAt=new Date().toISOString(); CLOUD.vers={}; CLOUD.hash={}; CLOUD.sinHash={}; CLOUD.setVer=0; CLOUD.setHash=""; CLOUD.started=true;
     await cloudPullSettings(true); await cloudPull(); store.cloudVers=Object.assign({},CLOUD.vers); store.cloudSetVer=CLOUD.setVer; await _persistNowLocal(); await loadRole(); render();
@@ -4272,7 +4520,11 @@ async function cloudAuto(){
   }catch(e){ console.error(e); } }
 setTimeout(function(){ cloudAuto(); },2500);
 setInterval(function(){ if(!cloudOn()&&!document.hidden) cloudAuto(); },20000);
-async function cloudDisable(){ if(!confirm("Stop using the shared records on this computer? It keeps a copy of the records as they are now, but won't see other people's changes.")) return; store.settings.cloud="0"; await _persistNowLocal(); render(); }
+/* a copy of this computer's own records (no SINs) goes to SharePoint instead of the Downloads folder (owner FM, 2026-12-09) */
+async function computerCopyToSharePoint(){ try{ var c=noSinStore({companies:store.companies}); var r=await rpc("pc_backup_upload",{p_body:{payrollCentre:1,ver:1,companies:c.companies,settings:sharedSettings()}}); return r&&r.ok?r:{ok:false,err:(r&&r.err)||"no answer"}; }
+  catch(e){ return {ok:false,err:/pc_backup_upload|schema cache|function/i.test(e.message)?"backups are not set up yet":e.message}; } }
+async function cloudDisable(){ if(!confirm("Disconnect this computer from the office records?\n\nNothing is kept on this computer: the records stay online and come back when someone signs in here again.")) return;
+  await lockFlush(); store=onlineOnly(store); store.settings.cloud="0"; CLOUD.vers={}; CLOUD.hash={}; CLOUD.sinHash={}; CLOUD.setVer=0; CLOUD.setHash=""; CLOUD.started=false; await _persistNowLocal(); render(); }
 
 /* ---- status in the header and Settings ---- */
 function cloudBadge(){ var el=$("cloud-badge"); if(!el) return;
@@ -4534,6 +4786,55 @@ setInterval(function(){ if(!document.hidden) crmPushCounts(); },60*1000);
 setTimeout(function(){ crmFetch(true); },4000);
 setInterval(function(){ if(!document.hidden) crmFetch(true); },CRM_EVERY);
 
+/* ===================== BACKUPS: only in SharePoint ===================== */
+/* Owner FM, 2026-12-09: "i want everything to be just online, and the backup copy to be only saved in the sharepoint";
+   "i want to use the MMTAX CRM Backups". The backup is made on the server (backup_sql.sql): every night, and when someone
+   clicks Back up now. Nothing is downloaded to this computer. The app secret goes to Supabase Vault and is never shown. */
+var BK={info:null,err:""};
+function bkWhen(iso){ if(!iso) return ""; var d=new Date(iso); return d.toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"})+", "+d.toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}); }
+function bkPaint(){ var i=BK.info, st=$("bk-status"), w=$("bk-warn"), own=!isStaff();
+  ["bk-client","bk-secret","bk-site","bk-folder","bk-setsave","bk-sql"].forEach(function(id){ var el=$(id); if(el) el.disabled=!own; });
+  if(st){ if(!i) st.innerHTML='<span class="pill warn">'+esc(BK.err||"Sign in above to see the backups.")+"</span>";
+    else if(!i.ready) st.innerHTML='<span class="pill warn">Not set up yet</span> <span class="sub">Backups are not being saved: follow the steps below.</span>';
+    else { var l=i.last, ok=i.lastOk;
+      st.innerHTML=(l&&!l.ok?'<span class="pill bad">Last backup failed</span> <span class="sub">'+esc(bkWhen(l.at))+": "+esc(l.err||"")+"</span><br>":"")+
+        (ok?'<span class="pill ok">Saved</span> <span class="sub">Last backup '+esc(bkWhen(ok.at))+" ("+(ok.kind==="nightly"?"nightly":"by "+esc(ok.who||""))+"): "+esc(ok.file||"")+"</span>":'<span class="pill warn">No backup yet</span> <span class="sub">Click Back up now.</span>'); }
+    if(i){ if(document.activeElement!==$("bk-client")) $("bk-client").value=i.client||""; if(document.activeElement!==$("bk-site")) $("bk-site").value=i.site||""; if(document.activeElement!==$("bk-folder")) $("bk-folder").value=i.folder||"Payroll Centre"; } }
+  /* the dashboard warns when backups are not being saved (set up, but none good for 2 days, or the last one failed) */
+  if(w){ var t="";
+    if(i&&!i.ready) t="Backups to SharePoint are not set up yet, so no backup is being saved. Set them up in Settings › Backups.";
+    else if(i&&i.ready){ var okAt=i.lastOk?new Date(i.lastOk.at):null;
+      if(!okAt||Date.now()-okAt>2*864e5) t="No backup was saved in SharePoint "+(okAt?"since "+bkWhen(i.lastOk.at):"yet")+"."+(i.last&&!i.last.ok?" Last try: "+i.last.err:"")+" Check Settings › Backups.";
+      else if(i.last&&!i.last.ok) t="The last backup to SharePoint failed ("+bkWhen(i.last.at)+"): "+i.last.err+" The one before was saved. Check Settings › Backups."; }
+    w.hidden=!t; w.textContent=t; } }
+async function bkLoadInfo(){ try{ if(!(await portalApi.session())){ BK.info=null; BK.err="Sign in above to see the backups."; return bkPaint(); }
+    BK.info=await rpc("pc_backup_info"); BK.err=""; }
+  catch(e){ BK.info=null; BK.err=/pc_backup_info|schema cache|function/i.test(e.message)?"Backups to SharePoint aren't set up in Supabase yet (step 1 below).":e.message; }
+  bkPaint(); }
+async function bkNow(){
+  if(!cloudOn()||!(await portalApi.session())){ alert("Sign in first (Settings): backups are made from the online records."); return; }
+  for(var w=0;w<50&&CLOUD.busy;w++) await sleep(200); await cloudSync(); for(var v=0;v<50&&CLOUD.busy;v++) await sleep(200);
+  var r; try{ r=await rpc("pc_backup_now"); }
+  catch(e){ alert(/pc_backup_now|schema cache|function/i.test(e.message)?"Backups to SharePoint aren't set up yet: Settings › Backups.":e.message); return; }
+  await bkLoadInfo();
+  if(r&&r.ok) msg("Backup saved in SharePoint: "+r.file,"ok"); else alert("The backup was not saved: "+((r&&r.err)||"unknown error")); }
+/* the menu button keeps its icon: only disabled while working (busy() would replace its text) */
+$("bk-save").addEventListener("click",async function(){ var b=this; if(b.disabled) return; b.disabled=true; try{ await bkNow(); }catch(e){ alert(e&&e.message||e); } b.disabled=false; });
+$("bk-now2").addEventListener("click",busy($("bk-now2"),bkNow));
+$("bk-setsave").addEventListener("click",busy($("bk-setsave"),async function(){
+  if(!(await portalApi.session())){ alert("Sign in above first."); return; }
+  try{ await rpc("pc_backup_save",{p_client:$("bk-client").value,p_secret:$("bk-secret").value,p_site:$("bk-site").value,p_folder:$("bk-folder").value}); }
+  catch(e){ alert(/pc_backup_save|schema cache|function/i.test(e.message)?"Backups aren't set up in Supabase yet. Click \"Copy the backup script\", run it in Supabase › SQL Editor, then try again.":e.message); return; }
+  finally{ $("bk-secret").value=""; }
+  await bkLoadInfo(); msg("Backup settings saved. Click Back up now to check it works.","ok"); }));
+$("bk-sql").addEventListener("click",function(){ var sql=$("bk-script").textContent; $("bk-sqlbox").hidden=false; $("bk-sqltext").value=sql; $("bk-sqltext").select();
+  try{ document.execCommand("copy"); }catch(e){} if(navigator.clipboard) navigator.clipboard.writeText(sql).catch(function(){}); msg("Script copied: paste it in Supabase › SQL Editor and click Run.","ok"); });
+var _renderSettingsBk=renderSettings;
+renderSettings=function(){ _renderSettingsBk(); bkPaint(); bkLoadInfo(); };
+/* the dashboard warning: check when the page opens and every 30 minutes */
+setTimeout(function(){ if(cloudOn()) bkLoadInfo(); },4000);
+setInterval(function(){ if(cloudOn()&&!document.hidden) bkLoadInfo(); },30*60*1000);
+
 /* ===================== Sign in with Microsoft 365 (office staff) ===================== */
 /* Owner, 2026-11-28: "let all the authentication through Microsoft 365 similar to the CRM". Staff click "Sign in with
    Microsoft" and use their own @mmtax.ca account (Supabase Auth, Azure provider, an Entra app for MMTAX accounts only).
@@ -4580,7 +4881,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="a78f846158e1";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="4661136b5698";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
