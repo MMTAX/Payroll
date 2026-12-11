@@ -117,6 +117,37 @@ html[data-nav="hidden"] .sidebar{display:none}
 .ovk{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px}
 .ovk span{color:var(--muted)}
 .ovk b{text-align:right;font-weight:600}
+/* pay run in 3 steps (owner FM, 2026-12-11, stage 3 of "Look + new screens") */
+.steps{list-style:none;margin:0 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.steps li{display:flex;align-items:center;gap:9px}
+.steps .ln{flex:1 1 40px;height:3px;border-radius:2px;background:var(--line)}
+.steps .ln.done{background:var(--accent)}
+.steps .dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);color:var(--muted);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:none}
+.steps .done .dot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.steps .cur .dot{border:3px solid var(--accent);background:var(--paste);color:var(--accent)}
+.steps b{font-size:13.5px}
+.steps .cur b{color:var(--accent)}
+.steps .todo b{color:var(--muted)}
+.steps .sub{font-size:11.5px}
+.checks{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.checks h3{margin:0 0 8px;font-size:14px}
+.checks .cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 18px}
+.ck1{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:4px 0}
+.ck1 .m{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px}
+.ck1.ok .m{background:var(--ok-bg);color:var(--ok)}
+.ck1.warn .m{background:var(--warn-bg);color:var(--warn)}
+.ck1.info .m{background:var(--sunk);color:var(--muted)}
+.runbar{position:sticky;bottom:0;z-index:5;margin:14px -16px -16px;padding:12px 16px;background:var(--panel);border-top:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:0 -4px 12px rgba(20,40,30,.06);display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.runbar span{display:block;font-size:11.5px;color:var(--muted)}
+.runbar b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.runbar .cra b{color:var(--accent)}
+.runbar .go{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.runbar .go button{padding:10px 18px;font-size:14px}
+@media (max-width:700px){.runbar{position:static;margin:14px 0 0;border:1px solid var(--line);border-radius:12px;box-shadow:none;gap:12px 18px}.runbar b{font-size:16px}.runbar .go{margin-left:0;width:100%}.steps .ln{display:none}.steps li{flex:1 1 100%}}
+.hasbar #run-approve,.hasbar #run-gen,.hasbar #run-remind,.hasbar #run-zip2{display:none!important} /* the bar at the bottom has the one next button */
+.xh{background:var(--paste);border-color:transparent}
+.xh .xl{color:var(--accent);font-weight:500}
+select.addh{border-style:dashed!important;border-radius:999px!important;color:var(--accent)}
 .pagehead .date{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
 @media (max-width:900px){
   .frame{grid-template-columns:minmax(0,1fr)}
@@ -403,7 +434,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     </div>
     <div class="panel" style="margin-top:14px">
       <div class="phead"><strong>Companies (<span id="k-co">0</span>)</strong><span class="sub" id="dash-filt" hidden></span>
-        <div class="actions right"><span class="sub"><span id="dash-sync-st"></span> <button type="button" class="linkbtn" id="dash-sync">Check now</button></span><label class="ck" style="font-size:13px!important"><input type="checkbox" id="dash-showarch"> Show archived (<span id="dash-narch">0</span>)</label><button type="button" class="sm" id="dash-add">Add company</button></div></div>
+        <div class="actions right"><span class="sub"><span id="dash-sync-st"></span> <button type="button" class="linkbtn" id="dash-sync">Check now</button></span><label class="ck" style="font-size:13px!important"><input type="checkbox" id="dash-showarch"> Show archived (<span id="dash-narch">0</span>)</label><button type="button" class="sm" id="dash-add" hidden>Add company</button></div></div>
       <div class="tbl"><table><thead><tr><th>Company</th><th>Who enters the hours</th><th>Next pay date</th><th>Status</th><th>Next reminder to the client</th><th>Next PD7A to the client</th><th class="num">Last month to CRA</th><th></th></tr></thead><tbody id="dash-rows"></tbody></table></div>
     </div>
     <div class="panel" id="dash-up" style="margin-top:14px">
@@ -432,6 +463,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div id="run-list" hidden></div>
       <div id="run-one">
       <div class="phead"><button type="button" class="linkbtn" id="run-back">‹ All pay periods</button><strong id="run-title"></strong><span id="run-pill"></span></div>
+      <ol class="steps" id="run-steps" aria-label="Steps of this pay run"></ol>
       <div id="run-mv" hidden style="margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)">
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label style="margin:0">Pay date for <span id="run-mvper"></span><input type="date" id="run-mvdate"></label>
         <button type="button" class="sm" id="run-mvsave">Save pay date</button><button type="button" class="ghost sm" id="run-mvback">Back to the usual date</button><button type="button" class="linkbtn" id="run-mvx">Cancel</button></div>
@@ -462,8 +494,10 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div id="run-appr" class="subbox corr" hidden><b>Email waiting for your approval</b><div class="sub">It goes to the client only after you click Approve and send.</div><div id="run-appr-list"></div></div>
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
+      <div class="checks" id="run-checks" hidden></div>
       <div class="remit" id="run-remit"></div>
             <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Use <b>+ Add hours</b> for overtime, vacation, sick, stat holiday or other hours, and for bonuses or one-time amounts. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then click <b>Save the correction</b>: only the employees whose pay changed get a paystub marked REVISED. Nothing is saved until you click it; <b>Cancel</b> throws the changes away and leaves no trace in History. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
+      <div class="runbar" id="run-bar" hidden></div>
       </div>
     </div>
 
@@ -2840,6 +2874,7 @@ $("topbar").addEventListener("click",function(ev){ var b=ev.target.closest("[dat
   view.page="dash"; view.kpi=f?k:null; render(); window.scrollTo(0,0);
   if(f) $("dash-rows").closest(".panel").scrollIntoView({block:"start"});
   if(k==="appr"){ var p=$("dash-appr"); if(p&&!p.hidden) p.scrollIntoView({block:"start"}); else msg("No email is waiting for approval.","ok"); } });
+/* "+ New company" at the top replaces the Add company button on the Companies list (owner FM, 2026-12-11) */
 $("top-new").addEventListener("click",function(){ $("dash-add").click(); });
 $("top-menu").addEventListener("click",function(){ var h=document.documentElement, hide=h.dataset.nav!=="hidden"; if(hide) h.dataset.nav="hidden"; else delete h.dataset.nav; this.setAttribute("aria-label",hide?"Show the menu":"Hide the menu"); try{ localStorage.setItem("pc-nav",hide?"hidden":""); }catch(e){} });
 try{ if(localStorage.getItem("pc-nav")==="hidden"){ document.documentElement.dataset.nav="hidden"; $("top-menu").setAttribute("aria-label","Show the menu"); } }catch(e){}
@@ -3082,7 +3117,54 @@ function renderRun(){
   if(run&&run.correcting) corr='<div class="subbox corr"><b>Correcting this pay run</b> · '+esc(run.correcting.reason||"")+'<div class="sub">Change the hours or amounts below, then click <b>Save the correction</b>. <b>Nothing is saved until then</b>: the saved pay run, History, PD7A and T4 stay as they were (on this computer this run is left out of the PD7A and T4 totals until you save). Only employees whose pay changes get a new paystub, marked REVISED.</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="sm" data-savecorr="1">Save the correction</button><button type="button" class="ghost sm" data-cancelcorr="1">Cancel: throw away my changes</button></div></div>';
   else if(run&&run.status==="paid"&&run.versions&&run.versions.length){ var lv=run.versions[run.versions.length-1], rv=run.revised||{}; corr='<div class="subbox sub"><b>Corrected</b> '+esc(new Date(lv.at).toLocaleString("en-CA"))+(lv.reason?" · "+esc(lv.reason):"")+(rv.names&&rv.names.length?" · revised paystubs for "+esc(rv.names.join(", ")):"")+(rv.removed&&rv.removed.length?" · removed: "+esc(rv.removed.join(", ")):"")+". The original version is kept in History.</div>"; }
   $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"&&(hb==="portal"||co.portalPer===run.payDate)?'<div class="subbox sub">Sent to the client '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client to enter the hours.</div>":""));
+  runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb);
 }
+/* the step bar, the checks before approving and the bar with the totals and the next button */
+function runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb){
+  var corr=run&&run.correcting, paid=st==="paid"&&!corr, nop=st==="nopay";
+  var auto=typeof autoMail==="function"&&autoMail(), sb=run&&run.submission;
+  var s1={h:"Enter hours"}, s2={h:corr?"Correct & save":"Review & approve"}, s3={h:corr?"Revised paystubs":"Paystubs & emails",s:auto?"You approve each email":"Paystubs and email drafts to Downloads"};
+  var lvl; /* 1, 2 or 3 = the current step; 4 = all done */
+  if(paid){ lvl=4; s2.s="Approved"; s3.s="Finished"+(run.paidAt?" "+shortDate(String(run.paidAt).slice(0,10)):""); }
+  else if(st==="approved"){ lvl=3; }
+  else if(corr){ lvl=2; s1.s="Done"; s2.s="Nothing is saved until you save"; s3.s="Only changed paystubs, marked REVISED"; }
+  else if(st==="submitted"){ lvl=2; s1.s=sb?"Client sent them "+shortDate(String(sb.at).slice(0,10)):"Done"; s2.s="You are here"; }
+  else { lvl=hb==="us"?2:1; s1.s=hb==="us"?"We prepare it: blank = usual":hb==="excel"?"Waiting for the Excel sheet":"Waiting for the client"; if(lvl===2) s2.s="Type changes, then approve"; }
+  if(lvl===3) s2.s="Approved"+(run&&run.approvedAt?" "+shortDate(String(run.approvedAt).slice(0,10)):"");
+  if(!s1.s&&lvl>1) s1.s="Done";
+  var one=function(n,x){ var c=n<lvl?"done":n===lvl?"cur":"todo"; return '<li class="'+c+'"'+(c==="cur"?' aria-current="step"':"")+'><span class="dot">'+(c==="done"?"✓":n)+"</span><span><b>"+n+" · "+esc(x.h)+'</b><div class="sub">'+esc(x.s||"")+"</div></span></li>"; };
+  var ln=function(n){ return '<li class="ln'+(n<lvl?" done":"")+'" aria-hidden="true"></li>'; };
+  $("run-steps").hidden=nop||!emps.length; $("run-steps").innerHTML=one(1,s1)+ln(1)+one(2,s2)+ln(2)+one(3,s3);
+  /* checks before approving: only while the pay run can still change */
+  var ck=[], add=function(k,h){ ck.push('<div class="ck1 '+k+'"><span class="m" aria-hidden="true">'+(k==="ok"?"✓":k==="warn"?"!":"i")+"</span><span>"+h+"</span></div>"); };
+  if(!locked&&!nop&&emps.length){
+    var y=yearOf(per.payDate); if(RATES[y]) add("ok","CPP, EI and income tax use the "+y+" CRA rates."); else add("warn","The CRA rates for "+y+" are not loaded yet: get the updated Payroll Centre before approving.");
+    var before=(co.runs||[]).filter(function(r){ return r.status==="paid"&&yearOf(r.payDate)===y&&r.payDate<per.payDate; }).length;
+    if(noYtd.length) add("warn","Year-to-date starts with this pay for <b>"+esc(noYtd.map(empName).join(", "))+"</b>. If they were paid earlier in "+y+", enter their opening balances first.");
+    else add("ok","Year-to-date includes "+before+" earlier pay"+(before===1?"":"s")+" this year, so CPP, EI and tax stop at the yearly maximums.");
+    var paidIds={}; calc.rows.forEach(function(r){ paidIds[r.empId]=1; }); var pe=emps.filter(function(e){ return paidIds[e.id]; });
+    var miss=pe.filter(function(e){ return empMissing(e).length; }), nosin=pe.filter(function(e){ return !e.sin; });
+    if(miss.length) add("warn","Missing details for <b>"+esc(miss.map(function(e){ return empName(e)+" ("+empMissing(e).join(", ")+")"; }).join("; "))+'</b>. <button type="button" class="linkbtn" data-ckemp="1">Employees tab</button>');
+    else add("ok","Every employee paid has a complete setup.");
+    if(nosin.length) add("warn","No SIN for <b>"+esc(nosin.map(empName).join(", "))+"</b>: the paystub can go out, the T4 needs it.");
+    if(sb) add("ok","Hours received from the client: "+esc(new Date(sb.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})));
+    else if(hb==="us") add("info","Hours left blank are paid as usual hours or full salary.");
+    else add("warn","The client has not sent the hours for this pay period yet.");
+    emps.forEach(function(e){ var x=run&&run.entries[e.id]; if(x&&x.note) add("info","Note for <b>"+esc(empName(e))+"</b>: “"+esc(x.note)+"”"); });
+  }
+  $("run-checks").hidden=!ck.length; $("run-checks").innerHTML=ck.length?'<h3>Checks before you approve</h3><div class="cl">'+ck.join("")+"</div>":"";
+  /* the bar: totals and the one next button */
+  var go="";
+  if(corr&&st!=="approved") go='<button type="button" class="sm" data-bar="savecorr">Save the correction</button><button type="button" class="ghost sm" data-bar="cancelcorr">Cancel</button>';
+  else if(st==="approved") go='<button type="button" class="ghost sm" data-bar="unapprove">Undo approval</button><button type="button" class="sm" data-bar="gen">'+(corr?"Make the revised paystubs ›":"Make the paystubs ›")+"</button>";
+  else if(paid) go='<button type="button" class="ghost sm" data-bar="zip">Paystubs (ZIP)</button>';
+  else if(!nop&&emps.length) go=(!$("run-remind").hidden&&hb!=="us"&&!sb?'<button type="button" class="ghost sm" data-bar="remind">Email client for the hours</button>':"")+'<button type="button" class="sm" data-bar="approve">'+(auto?"Approve &amp; make paystubs ›":"Approve payroll ›")+"</button>";
+  $("run-bar").hidden=nop||!emps.length; $("run-one").classList.toggle("hasbar",!$("run-bar").hidden);
+  $("run-bar").innerHTML='<div><span>Gross pay</span><b>'+m$(t.gross)+'</b></div><div><span>Net pay to deposit</span><b>'+m$(t.net)+'</b></div><div class="cra"><span>To CRA (employee + employer)</span><b>'+m$(t.remit)+'</b></div><div class="go">'+go+"</div>";
+}
+$("run-one").addEventListener("click",function(ev){ var b=ev.target.closest("[data-bar]"); if(b){ var k=b.dataset.bar;
+    if(k==="savecorr") saveCorrection(); else if(k==="cancelcorr") cancelCorrection(); else $({gen:"run-gen",approve:"run-approve",unapprove:"run-unapprove",zip:"run-zip",remind:"run-remind"}[k]).click(); return; }
+  if(ev.target.closest("[data-ckemp]")){ view.tab="emp"; render(); } });
 /* ---- Pay run: the list of pay periods (owner FM, 2026-12-08: "we may go back to multiple periods"; "Yes, tick
    several"): click one to open it; tick several to approve them and make their paystubs in one go, in date order. ---- */
 var PL_TICK={};
@@ -5260,7 +5342,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="ed988930c420";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="5c40c5c51b26";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
