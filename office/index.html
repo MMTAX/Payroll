@@ -231,10 +231,54 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
 .lockdlg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .lockdlg[hidden]{display:none}
 .lockbox{width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+/* sign-in screen: covers the whole app until this computer is signed in and on the office's records */
+.gate{position:fixed;inset:0;background:rgba(15,23,42,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:300;padding:16px}
+.gate[hidden]{display:none}
+.gatebox{width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:26px 26px 22px}
+.gatebox .gbrand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.gatebox .gbrand img{width:60px;height:auto}
+.gatebox h2{margin:0;font-size:18px}
+.gatebox label{display:block;margin-top:10px}
+.gatebox input{width:100%;box-sizing:border-box}
+.gatebox .gfull{width:100%;justify-content:center;padding:10px 14px;font-size:14px}
+.gatebox .gor{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0 2px}
+.gatebox .gor:before,.gatebox .gor:after{content:"";flex:1;border-top:1px solid var(--line)}
+.gatebox .gerr{margin-top:10px;color:var(--bad);background:var(--bad-bg);border-radius:8px;padding:8px 10px}
+.gatebox .gerr[hidden]{display:none}
+.toast{z-index:400}
 .lockerr{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
 </style>
 </head>
 <body>
+<!-- Sign-in screen (owner, 2026-12-11: "when it is not connected, don't let anyone enter anything and pop up the sign in page immediately").
+     It shows from the first moment and closes only once this computer is signed in and on the office's shared records. -->
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t"><div class="panel gatebox">
+  <div class="gbrand" id="gate-brand"><div><h2 id="gate-t">Sign in to the Payroll Centre</h2><div class="sub">MMTAX · Payroll Centre</div></div></div>
+  <div id="gate-wait"><p class="sub" id="gate-wait-t" style="margin:6px 0">Checking your sign-in…</p></div>
+  <div id="gate-signin" hidden>
+    <p class="sub" style="margin:0 0 14px">This computer is not connected. Sign in to see and work on the payroll records.</p>
+    <button type="button" class="gfull" id="gate-ms">Sign in with Microsoft</button>
+    <div class="gor">or with a password</div>
+    <form id="gate-pwform" autocomplete="on">
+      <label>Email<input id="gate-email" type="email" autocomplete="username"></label>
+      <label>Password<input id="gate-pw" type="password" autocomplete="current-password"></label>
+      <button type="submit" class="ghost gfull" id="gate-go" style="margin-top:12px">Sign in</button>
+    </form>
+  </div>
+  <div id="gate-shared" hidden>
+    <p style="margin:0 0 6px" id="gate-who"></p>
+    <p class="sub" style="margin:0 0 14px">This computer is not on the office's shared records yet, so nothing can be entered here.</p>
+    <button type="button" class="gfull" id="gate-on">Connect to the office's records</button>
+    <p style="margin:12px 0 0;text-align:center"><button type="button" class="linkbtn" id="gate-out">Sign out</button></p>
+  </div>
+  <div id="gate-setup" hidden>
+    <p class="sub" style="margin:0 0 6px">This copy of the Payroll Centre has no connection details. Enter them once (the owner has them), then sign in.</p>
+    <label>Supabase project URL<input id="gate-sburl" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+    <label>Supabase publishable key<input id="gate-sbkey" placeholder="sb_publishable_…" autocomplete="off"></label>
+    <button type="button" class="gfull" id="gate-sbsave" style="margin-top:12px">Save</button>
+  </div>
+  <div class="gerr" id="gate-err" hidden></div>
+</div></div>
 <div class="frame">
 <aside class="sidebar">
   <!-- The logo opens the MMTAX CRM (owner FM, 2026-12-07: "the MMTAX CRM is by clicking on Logo"). -->
@@ -3852,7 +3896,7 @@ async function portalStatus(){
 }
 $("pt-signin").addEventListener("click",busy($("pt-signin"),async function(){ var e=$("pt-email").value.trim(), pw=$("pt-pw").value; if(!okEmail(e)||!pw){ alert("Enter the email and password you created in Supabase."); return; }
   await portalApi.signIn(e,pw); $("pt-pw").value=""; store.settings.adminEmail=e; persist(); await portalStatus(); msg("Connected to the client portal.","ok"); if(typeof cloudAuto==="function") await cloudAuto(); autoSync(); }));
-$("pt-out").addEventListener("click",busy($("pt-out"),async function(){ await portalApi.signOut(); await portalStatus(); }));
+$("pt-out").addEventListener("click",busy($("pt-out"),async function(){ await portalApi.signOut(); await portalStatus(); if(typeof gateRefresh==="function") gateRefresh(); }));
 $("pt-notify").addEventListener("click",async function(){ try{ var p=await Notification.requestPermission(); msg(p==="granted"?"Desktop alerts are on.":"Alerts were not allowed by the browser.",p==="granted"?"ok":""); }catch(e){} portalStatus(); });
 $("dash-sync").addEventListener("click",busy($("dash-sync"),async function(){
   if(!portalReady()){ alert("Set up the client portal first: Settings > Client portal."); view.page="set"; render(); return; }
@@ -4920,6 +4964,59 @@ async function msReturn(){
 }
 setTimeout(msReturn,600);
 
+/* ===================== Sign-in screen ===================== */
+/* owner, 2026-12-11: "when it is not connected, don't let anyone enter anything and pop up immediately the sign in page".
+   The screen is in the page from the first moment (so nothing can be typed before the check) and the app behind it is
+   inert. It closes only when Supabase is set up, someone is signed in and this computer is on the shared records.
+   It comes back by itself when the person signs out, the sign-in expires or the computer is disconnected. */
+var GATE={running:false,again:false,auto:null,autoDone:false,acting:false};
+function gateShow(part,on){ ["wait","signin","shared","setup"].forEach(function(k){ $("gate-"+k).hidden=k!==part; });
+  var g=$("gate"), fr=document.querySelector(".frame"), was=!g.hidden;
+  g.hidden=!on; if(fr){ if(on) fr.setAttribute("inert",""); else fr.removeAttribute("inert"); }
+  if(on&&!was){ $("gate-err").hidden=true; }
+  if(on&&part==="signin"&&!g.contains(document.activeElement)) setTimeout(function(){ var b=$("gate-ms"); if(b) b.focus(); },0); }
+function gateErr(t){ var e=$("gate-err"); e.textContent=t||""; e.hidden=!t; }
+function gateMsPending(){ try{ return sessionStorage.getItem(MS_PENDING)==="1"; }catch(e){ return false; } }
+async function gateRefresh(){
+  if(GATE.running){ GATE.again=true; return; } GATE.running=true;
+  try{
+    if(GATE.acting){ return; } /* a sign-in is being worked on: keep "Signing in…" */
+    if(!portalReady()){ gateShow("setup",true); return; }
+    if(gateMsPending()||msUrlError()){ $("gate-wait-t").textContent="Finishing the Microsoft sign-in…"; gateShow("wait",true); return; }
+    var s=null; try{ s=await portalApi.session(); }catch(e){}
+    if(!s){ GATE.autoDone=false; gateShow("signin",true); return; }
+    if(!cloudOn()){
+      if(!GATE.autoDone){ $("gate-wait-t").textContent="Signed in as "+s.email+". Loading the office's records…"; gateShow("wait",true);
+        if(!GATE.auto) GATE.auto=(async function(){ try{ await cloudAuto(); }catch(e){} GATE.autoDone=true; GATE.auto=null; GATE.again=true; })();
+        return; }
+      $("gate-who").textContent="Signed in as "+s.email+"."; gateShow("shared",true); return; }
+    gateShow("wait",false);
+  }finally{ GATE.running=false; if(GATE.again){ GATE.again=false; setTimeout(gateRefresh,0); } } }
+(function(){ var img=document.querySelector(".sidebar .brand img"), b=$("gate-brand"); if(img&&b) b.insertBefore(img.cloneNode(true),b.firstChild); })();
+$("gate-ms").addEventListener("click",function(){ gateErr(""); $("pt-ms").click(); });
+$("gate-pwform").addEventListener("submit",async function(ev){ ev.preventDefault(); if(GATE.acting) return;
+  var e=$("gate-email").value.trim(), pw=$("gate-pw").value;
+  if(!okEmail(e)||!pw){ gateErr("Enter your email and password."); return; }
+  GATE.acting=true; gateErr(""); $("gate-wait-t").textContent="Signing in…"; gateShow("wait",true);
+  try{ await portalApi.signIn(e,pw); $("gate-pw").value=""; store.settings.adminEmail=e; persist();
+    if(typeof portalStatus==="function") await portalStatus();
+    if(cloudOn()){ if(typeof cloudSync==="function") cloudSync(); } else { GATE.autoDone=false; }
+    if(typeof autoSync==="function") autoSync(); }
+  catch(x){ GATE.acting=false; gateShow("signin",true); gateErr(x&&x.message||String(x)); return; }
+  GATE.acting=false; gateRefresh(); });
+$("gate-on").addEventListener("click",busy($("gate-on"),async function(){ gateErr(""); await cloudEnable(); render(); gateRefresh(); }));
+$("gate-out").addEventListener("click",busy($("gate-out"),async function(){ await portalApi.signOut().catch(function(){}); if(typeof portalStatus==="function") await portalStatus(); gateRefresh(); }));
+$("gate-sbsave").addEventListener("click",function(){ var u=$("gate-sburl").value.trim(), k=$("gate-sbkey").value.trim();
+  if(!/^https?:\/\/\S+\.\S+/i.test(u)&&!/\.supabase\.co/i.test(u)){ gateErr("Enter the Supabase project URL (https://….supabase.co)."); return; }
+  if(!k){ gateErr("Enter the Supabase publishable key."); return; }
+  store.settings.sbUrl=u; store.settings.sbKey=k; persist(); gateErr(""); gateRefresh(); });
+var _renderGate=render;
+render=function(){ _renderGate(); gateRefresh(); };
+gateRefresh();
+setInterval(function(){ gateRefresh(); },4000);
+/* Microsoft sign-in came back: msReturn clears the flag and loads the records; check again right after */
+setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
+
 })();
 </script>
 <div id="lockdlg" class="lockdlg" hidden role="dialog" aria-modal="true" aria-labelledby="lockdlg-t"><div class="panel lockbox">
@@ -4928,7 +5025,7 @@ setTimeout(msReturn,600);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="2cac6c68ddea";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="777ea7969c48";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
