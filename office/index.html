@@ -370,7 +370,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
       <div class="remit" id="run-remit"></div>
-            <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Use <b>+ Add hours</b> for overtime, vacation, sick, stat holiday or other hours, and for bonuses or one-time amounts. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then Approve and Generate: only the employees whose pay changed get a paystub marked REVISED. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
+            <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Use <b>+ Add hours</b> for overtime, vacation, sick, stat holiday or other hours, and for bonuses or one-time amounts. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then click <b>Save the correction</b>: only the employees whose pay changed get a paystub marked REVISED. Nothing is saved until you click it; <b>Cancel</b> throws the changes away and leaves no trace in History. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
       </div>
     </div>
 
@@ -2108,7 +2108,9 @@ function calcPay(co,emp,en,per,ytd){
   var reg=hourly?r2(reghrs*rate):(salIn!=null?r2(salIn):hrsIn!=null?r2(hrsIn*hreq):r2(rate/P));
   var othrs=N(en.ot), ot=r2(othrs*hreq*OT_MULT);
   var holHrs=N(en.holHrs), hol=r2(N(en.hol)+holHrs*hreq);
-  var vp=vacPct(emp,per.end), vm=vacMode(emp);
+  /* "Vacation pay % this pay" replaces the employee's % for this one pay; 0 = no vacation pay (owner FM, 2026-12-11:
+     "any option to wave her vacation, i want it to be ZERO") */
+  var vpx=num(en.vacPctX), vp=vpx!=null?r2(Math.max(0,vpx))/100:vacPct(emp,per.end), vm=vacMode(emp);
   var vacBase=reg+ot+hol, vacpay=vm==="Each pay"?r2(vacBase*vp):0, vacacc=vm==="Accrue"?r2(vacBase*vp):0;
   var sickHrs=N(en.sickHrs), sick=(co.sickPaid==="paid"&&(hourly||hrsIn!=null))?r2(sickHrs*hreq):0;
   var othHrs=N(en.othHrs), othpay=(hourly||hrsIn!=null)?r2(othHrs*hreq):0;
@@ -2220,14 +2222,16 @@ async function loadStore(){
   if(typeof cloudWipeOld==="function") await cloudWipeOld(); /* online only: an old copy on this computer is wiped (owner FM, 2026-12-09) */
 }
 var saveT=null, saving=Promise.resolve();
-function diskCopy(s){ return JSON.parse(JSON.stringify(s)); }
+function diskCopy(s){ var c=JSON.parse(JSON.stringify(s)); (c.companies||[]).forEach(unsavedOut); return c; }
 function persist(){ clearTimeout(saveT); saveT=setTimeout(function(){ persistNow(); },300); }
 async function persistNow(){
   clearTimeout(saveT); normEmpNames(store);
   try{ var d=await idb(); await new Promise(function(res,rej){ var t=d.transaction("kv","readwrite"); t.objectStore("kv").put(diskCopy(store),"store"); t.oncomplete=res; t.onerror=function(){rej(t.error);}; }); }
   catch(e){ try{ localStorage.setItem(DB_NAME,JSON.stringify(diskCopy(store))); }catch(e2){ alert("Could not save: "+e2.message+". Download a backup now."); } }
 }
-window.addEventListener("beforeunload",function(){ if(saveT) persistNow(); });
+window.addEventListener("beforeunload",function(ev){ if(saveT) persistNow();
+  /* an unsaved correction is only in this window: warn before it is lost */
+  if((store.companies||[]).some(function(co){ return (co.runs||[]).some(function(r){ return r&&r.correcting; }); })){ ev.preventDefault(); ev.returnValue=""; } });
 
 /* ===================== zip (write, store) and read (inflate) ===================== */
 var crcT=(function(){ var t=[],c; for(var n=0;n<256;n++){ c=n; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
@@ -2802,7 +2806,7 @@ $("ef-del").addEventListener("click",function(){ var co=CO(), e=co.employees.fin
 
 /* ---------- PAY RUN ---------- */
 var RUN_IN=[["hours","Regular hours"]];
-var RUN_X=[["sal","Salary this pay $"],["ot","Overtime hours"],["vacHrs","Vacation hours"],["sickHrs","Sick hours"],["holHrs","Stat holiday hours"],["othHrs","Other hours"],["bonus","Bonus / tips $"],["other","Other earnings $"],["vacOut","Vacation payout $"],["tbx","Taxable benefit (non-cash) $"],["loan","Loan / advance paid $ (not taxed)"],["reimb","Reimbursement / allowance $ (not taxed)"],["loanRep","Loan repayment $"],["ded","One-time deduction $"],["taxAmt","Income tax this pay $"]];
+var RUN_X=[["sal","Salary this pay $"],["ot","Overtime hours"],["vacHrs","Vacation hours"],["sickHrs","Sick hours"],["holHrs","Stat holiday hours"],["othHrs","Other hours"],["bonus","Bonus / tips $"],["other","Other earnings $"],["vacOut","Vacation payout $"],["vacPctX","Vacation pay % this pay (0 = none)"],["tbx","Taxable benefit (non-cash) $"],["loan","Loan / advance paid $ (not taxed)"],["reimb","Reimbursement / allowance $ (not taxed)"],["loanRep","Loan repayment $"],["ded","One-time deduction $"],["taxAmt","Income tax this pay $"]];
 var runAdded={};
 function extraCell(id,x,locked){
   var emp0=(CO()&&CO().employees||[]).find(function(e){ return e.id===id; }), XS=RUN_X.filter(function(c){ return c[0]!=="sal"||(emp0&&emp0.ptype==="Salary"); });
@@ -2870,9 +2874,11 @@ function renderRun(){
   var vw=calc.rows.filter(function(r){return r.vacShort>0;}).map(function(r){ return esc(r.name)+": asked $"+money(r.vacout+r.vacShort)+", only $"+money(r.vacout)+" owing, so $"+money(r.vacout)+" is paid"; });
   var va=calc.rows.filter(function(r){return r.vacAuto;}).map(function(r){ return esc(r.name)+" ($"+money(r.vacout)+")"; });
   if(vw.length) ytdWarn+='<p class="warn"><b>Vacation pay limited to the balance owing</b> so it isn\'t paid twice: '+vw.join("; ")+".</p>";
+  var vz=calc.rows.filter(function(r){ var e=co.employees.find(function(x){return x.id===r.empId;}), x=en[r.empId]||{}; return e&&num(x.vacPctX)!=null&&!e.vacExempt&&e.vacMode!=="None"&&r.vacPct<esaVacPct(e,per.end); }).map(function(r){ return esc(r.name)+" ("+r2(r.vacPct*100)+"%)"; });
+  if(vz.length) ytdWarn+='<p class="warn"><b>Vacation pay below the Ontario minimum this pay</b> for '+vz.join(", ")+'. Ontario ESA requires at least 4% (6% after 5 years) unless the job is exempt. To keep it off the cheque but still owed, set the employee\'s vacation pay to <b>Accrued</b> on the Employees tab instead.</p>';
   if(va.length) ytdWarn+='<p class="warn"><b>Final pay:</b> the full vacation balance owing is paid out automatically (Ontario ESA) for '+va.join(", ")+".</p>";
   var corr="";
-  if(run&&run.correcting) corr='<div class="subbox corr"><b>Correcting this pay run</b> · '+esc(run.correcting.reason||"")+'<div class="sub">Change the hours or amounts below, then Approve and Generate. Only employees whose pay changes get a new paystub, marked REVISED. Until you generate, this run is left out of remittance (PD7A) and T4 totals. <button class="linkbtn" data-cancelcorr="1">Cancel the correction</button> (puts the original back)</div></div>';
+  if(run&&run.correcting) corr='<div class="subbox corr"><b>Correcting this pay run</b> · '+esc(run.correcting.reason||"")+'<div class="sub">Change the hours or amounts below, then click <b>Save the correction</b>. <b>Nothing is saved until then</b>: the saved pay run, History, PD7A and T4 stay as they were (on this computer this run is left out of the PD7A and T4 totals until you save). Only employees whose pay changes get a new paystub, marked REVISED.</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="sm" data-savecorr="1">Save the correction</button><button type="button" class="ghost sm" data-cancelcorr="1">Cancel: throw away my changes</button></div></div>';
   else if(run&&run.status==="paid"&&run.versions&&run.versions.length){ var lv=run.versions[run.versions.length-1], rv=run.revised||{}; corr='<div class="subbox sub"><b>Corrected</b> '+esc(new Date(lv.at).toLocaleString("en-CA"))+(lv.reason?" · "+esc(lv.reason):"")+(rv.names&&rv.names.length?" · revised paystubs for "+esc(rv.names.join(", ")):"")+(rv.removed&&rv.removed.length?" · removed: "+esc(rv.removed.join(", ")):"")+". The original version is kept in History.</div>"; }
   $("run-sub").innerHTML=corr+ytdWarn+(sb?'<div class="subbox"><b>Client submission</b> received '+esc(new Date(sb.at).toLocaleString("en-CA"))+(sb.by?" from "+esc(sb.by):"")+' <span class="sub">('+esc(sb.file||"")+")</span>"+(ch.length?'<div class="sub" style="margin:6px 0 2px">Employee changes made by the client (already applied; undo any you don\'t accept):</div><ul class="chg">'+ch.map(function(c,i){ return "<li"+(c.undone?' class="undone"':"")+"><b>"+esc(c.name)+"</b>: "+esc(c.label)+" "+(c.isNew?'<span class="pill info">New employee: complete setup</span>':'"'+esc(c.old||"")+'" → "'+esc(c.nv||"")+'"')+(c.isNew||c.undone||locked?"":' <button class="linkbtn" data-undo="'+i+'">Undo</button>')+"</li>"; }).join("")+"</ul>":'<div class="sub">No changes to employee details.</div>')+"</div>":(run&&run.remindedAt&&run.status!=="nopay"&&(hb==="portal"||co.portalPer===run.payDate)?'<div class="subbox sub">Sent to the client '+esc(new Date(run.remindedAt).toLocaleString("en-CA"))+". Waiting for the client to enter the hours.</div>":""));
 }
@@ -2947,7 +2953,7 @@ $("run-body").addEventListener("click",async function(ev){ var rm=ev.target.clos
   var b=ev.target.closest("[data-stub]"); if(!b) return; var co=CO(), per=curPer(co), run=runFor(co,per)||{payDate:per.payDate,start:per.start,end:per.end,no:per.no,entries:{}};
   var r=run.status==="paid"?run.results[b.dataset.stub]:runCalc(co,run).rows.find(function(x){return x.empId===b.dataset.stub;});
   var bytes=await stubPdf(co,co.employees.find(function(e){return e.id===b.dataset.stub;}),run.status==="paid"?runPer(run):per,r); window.open(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),"_blank"); });
-$("run-sub").addEventListener("click",function(ev){ if(ev.target.closest("[data-cancelcorr]")){ cancelCorrection(); return; } var b=ev.target.closest("[data-undo]"); if(!b) return; var co=CO(), run=runFor(co,curPer(co)), c=run.submission.changes[+b.dataset.undo], e=co.employees.find(function(x){return x.id===c.empId;}); if(e){ e[c.field]=c.field==="active"?c.old!=="N":c.old; } c.undone=true; persist(); renderRun(); });
+$("run-sub").addEventListener("click",function(ev){ if(ev.target.closest("[data-cancelcorr]")){ cancelCorrection(); return; } if(ev.target.closest("[data-savecorr]")){ saveCorrection(); return; } var b=ev.target.closest("[data-undo]"); if(!b) return; var co=CO(), run=runFor(co,curPer(co)), c=run.submission.changes[+b.dataset.undo], e=co.employees.find(function(x){return x.id===c.empId;}); if(e){ e[c.field]=c.field==="active"?c.old!=="N":c.old; } c.undone=true; persist(); renderRun(); });
 $("run-sheet").addEventListener("click",function(){ var co=CO(), per=curPer(co), run=ensureRun(co,per); save(submissionWorkbook(co,run),clean(co.name)+" - Payroll "+per.payDate+".xlsx"); persist(); });
 $("run-remind").addEventListener("click",busy($("run-remind"),async function(){
   var co=CO(), per=curPer(co); if(!per) return; var st=runStatus(co,per);
@@ -2981,15 +2987,39 @@ $("run-reopen").addEventListener("click",function(){ var co=CO(), per=curPer(co)
   var reason=prompt("What is being corrected? (kept in the history, e.g. \"Client: Sam worked 6 more hours\")","Adjustment requested by client");
   if(reason===null) return;
   var clone=function(o){ return o==null?o:JSON.parse(JSON.stringify(o)); }, now=new Date().toISOString();
+  var orig=clone(run); /* the pay run as saved: what is kept on disk and online until the correction is saved */
   run.versions=run.versions||[];
   run.versions.push({at:now,reason:reason,paidAt:run.paidAt||null,results:clone(run.results),tot:clone(run.tot),entries:clone(run.entries),revised:clone(run.revised)||null});
-  run.correcting={at:now,reason:reason}; run.status="submitted";
-  run.log.push({at:now,what:"Correction started: "+reason}); persist(); renderRun();
-  msg("Pay run is editable. Make the changes, then Approve and Generate.","ok"); });
-function cancelCorrection(){ var co=CO(), run=runFor(co,curPer(co)); if(!run||!run.correcting||!(run.versions||[]).length) return;
-  if(!confirm("Cancel the correction and put back the paystubs as they were?")) return;
-  var v=run.versions.pop(); run.results=v.results; run.tot=v.tot; run.entries=v.entries||run.entries; run.paidAt=v.paidAt; run.revised=v.revised||undefined; if(!run.revised) delete run.revised;
-  delete run.correcting; run.status="paid"; run.log.push({at:new Date().toISOString(),what:"Correction cancelled"}); persist(); renderRun(); msg("Correction cancelled. Nothing changed.","ok"); }
+  run.correcting={at:now,reason:reason,orig:orig}; run.status="submitted";
+  renderRun();
+  msg("Make the changes, then click Save the correction. Nothing is saved until then; Cancel throws the changes away.","ok"); });
+/* A correction is kept only in this window until it is saved (owner FM, 2026-12-11: "In all Adjustment, i don't want
+   to be saved until i save it, and give me the option to cancel what i enter, so it will show that nothing changed in
+   the history"). Every save, to this computer or to the shared records, writes the pay run as it was before the
+   correction started; Cancel puts it back exactly, with no trace in the history. */
+function corrSaved(run){ var c=run&&run.correcting; if(c&&c.orig) return JSON.parse(JSON.stringify(c.orig));
+  var o=JSON.parse(JSON.stringify(run)); if(!c) return o;
+  /* a correction started before this version (no copy kept): rebuild it from the last version */
+  var vs=o.versions||[], v=vs.pop(); delete o.correcting;
+  if(v){ o.results=v.results; o.tot=v.tot; o.entries=v.entries||o.entries; o.paidAt=v.paidAt; if(v.revised) o.revised=v.revised; else delete o.revised; }
+  if(!vs.length) delete o.versions; o.status=o.results?"paid":"open";
+  var lg=o.log||[], k=-1; lg.forEach(function(x,i){ if(/^Correction started/.test(x&&x.what||"")) k=i; }); if(k>=0) o.log=lg.slice(0,k);
+  return o; }
+function unsavedOut(co){ if(co&&co.runs) co.runs=co.runs.map(function(r){ return r&&r.correcting?corrSaved(r):r; }); return co; }
+function corrDrafts(co){ return ((co&&co.runs)||[]).filter(function(r){ return r&&r.correcting; }); }
+/* a newer version came from the shared records: keep working on the correction if that pay run wasn't changed there */
+function corrKeep(co,drafts){ (drafts||[]).forEach(function(d){ co.runs=co.runs||[]; var i=co.runs.findIndex(function(r){ return r.payDate===d.payDate; });
+  if(i>=0&&same3(corrSaved(d),corrSaved(co.runs[i]))) co.runs[i]=d; else CLOUD.corrLost=(CLOUD.corrLost||[]).concat([longDate(d.payDate)]); }); }
+function saveCorrection(){ var co=CO(), per=curPer(co), run=runFor(co,per); if(!run||!run.correcting) return;
+  if(run.status!=="approved"){
+    if(!runCalc(co,run).rows.length){ alert("Nobody is paid in this pay run now. Cancel the correction, or use Delete in History to remove the whole pay run."); return; }
+    if(!confirm("Save the correction?\n\nOnly employees whose pay changed get a new paystub marked REVISED"+(autoMail()?" (their emails wait under Emails to approve)":" (saved to Downloads with email drafts)")+". The original paystubs stay in History.\n\nIf no amount changed, nothing is saved.")) return;
+    run.status="approved"; run.approvedAt=new Date().toISOString(); }
+  $("run-gen").click(); }
+function cancelCorrection(){ var co=CO(), run=runFor(co,curPer(co)); if(!run||!run.correcting) return;
+  if(!confirm("Cancel the correction?\n\nWhat you typed is thrown away. The pay run and its paystubs stay exactly as they were, and nothing is added to the history.")) return;
+  var o=corrSaved(run); Object.keys(run).forEach(function(k){ delete run[k]; }); Object.assign(run,o); runAdded={};
+  persist(); renderRun(); msg("Correction cancelled. Nothing changed.","ok"); }
 var CMP_K=["gross","net","tax","cpp","cpp2","ei","rrsp","union","othded","loan","reimb","loanRep","reg","ot","hol","sick","othpay","vacpay","vacout","bonus","oth","tb","reghrs","othrs"];
 function sameResult(a,b){ if(!a||!b) return false; return CMP_K.every(function(k){ return r2(N(a[k]))===r2(N(b[k])); }); }
 $("run-gen").addEventListener("click",busy($("run-gen"),async function(){
@@ -2999,8 +3029,11 @@ $("run-gen").addEventListener("click",busy($("run-gen"),async function(){
     var old=prev.results||{}, nm=function(id){ var e=co.employees.find(function(x){return x.id===id;}); return e?empName(e):id; };
     var ids=Object.keys(run.results).filter(function(id){ return !sameResult(old[id],run.results[id]); });
     var removed=Object.keys(old).filter(function(id){ return !run.results[id]; });
+    if(!ids.length&&!removed.length){ var o0=corrSaved(run); Object.keys(run).forEach(function(k){ delete run[k]; }); Object.assign(run,o0); runAdded={};
+      persist(); renderRun(); msg("No amount changed, so nothing was saved and the history is unchanged.","ok"); return; }
     run.revised={ids:ids,names:ids.map(nm),removed:removed.map(nm),prevAt:prev.paidAt||prev.at,reason:corr.reason,at:run.paidAt};
     delete run.correcting;
+    run.log.push({at:corr.at,what:"Correction started: "+corr.reason});
     run.log.push({at:run.paidAt,what:"Corrected paystubs generated: "+(ids.length?ids.map(nm).join(", "):"no amounts changed")+(removed.length?"; removed "+removed.map(nm).join(", "):"")});
     await persistNow(); renderRun();
     if(!ids.length){ msg("Saved. No amounts changed, so no new paystubs or emails were made.","ok"); if(removed.length) alert("Removed from this pay run: "+run.revised.removed.join(", ")+". Let them know the paystub they received for "+longDate(run.payDate)+" is cancelled."); return; }
@@ -3261,8 +3294,8 @@ function applySubmission(co,per,run,norm,meta){
 /* ===================== HISTORY ===================== */
 function renderHist(){
   var co=CO(), runs=(co.runs||[]).filter(function(r){return r.status==="paid"||r.correcting;}).sort(function(a,b){return a.payDate<b.payDate?1:-1;});
-  $("hist-rows").innerHTML=runs.length?runs.map(function(r){ var t=r.tot||{}, vs=r.versions||[];
-    var tag=r.correcting?' <span class="pill warn">Being corrected</span>':(vs.length?' <span class="pill info">Corrected</span>':"");
+  $("hist-rows").innerHTML=runs.length?runs.map(function(r0){ var r=r0.correcting?corrSaved(r0):r0, t=r.tot||{}, vs=r.versions||[];
+    var tag=r0.correcting?' <span class="pill warn">Correction open, not saved</span>':(vs.length?' <span class="pill info">Corrected</span>':"");
     var vl=vs.map(function(v,i){ return '<div class="sub">'+(i?"Version "+(i+1):"Original")+" issued "+esc(longDate(String(v.paidAt||v.at).slice(0,10)))+" · net "+money((v.tot||{}).net)+" · changed "+esc(new Date(v.at).toLocaleDateString("en-CA"))+(v.reason?": "+esc(v.reason):"")+' · <button class="linkbtn" data-hver="'+r.payDate+"|"+i+'">'+(i?"Version "+(i+1)+" stubs":"Original stubs")+"</button></div>"; }).join("");
     return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hedit="'+r.payDate+'">Edit</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button> · <button class="linkbtn" style="color:var(--bad)" data-hdel="'+r.payDate+'">Delete</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
 }
@@ -3511,7 +3544,7 @@ function t4Sheet(co,y,noSin){ // noSin: inside the company payroll Excel only "S
   var a=5,b=rows.length; rows.push([{v:"T4 Summary totals",s:1},"","","",""].concat(["F","G","H","I","J","K","L","M","N","O","P","Q"].map(function(L){return {f:"SUM("+L+a+":"+L+b+")",s:3};})));
   return {name:"T4 "+y,widths:[11,24,13,30,9,14,11,11,11,12,14,14,12,11,12,12,12],rows:rows,freeze:4};
 }
-function companyWorkbook(co){
+function companyWorkbook(co){ co=unsavedOut(Object.assign({},co,{runs:(co.runs||[]).slice()}));
   var y=yearOf(today());
   var C={name:"Company",widths:[30,50],rows:[[{v:"Payroll file: "+co.name,s:4}],["Exported",today()],[],["Legal name",co.name],["Address",co.addr1],["",co.addr2],["CRA payroll account (RP)",co.bn],["Contact",co.contact],["Contact email",co.contactEmail],["Phone",co.phone],["Pay frequency",FREQ[co.freq].label],["First period start",co.firstStart],["First pay date",co.firstPay],["Remitter type",co.remitter]]};
   var EH=["ID","First name","Last name","Street address","City, prov, postal","Email","Position","SIN on file","Pay type","Rate","Usual hours/week","Hire date","Last day","Active","Vacation %","Vacation handling","TD1 federal","TD1 Ontario","Extra tax","RRSP/RPP","Union dues","Taxable benefit","CPP exempt","EI exempt"];
@@ -4382,7 +4415,7 @@ portalSync=async function(quiet){ var out=await _portalSync2(quiet); try{ await 
 var LOCAL_SET=["sbUrl","sbKey","adminEmail","lastSync","cloud","cloudAt","sbUsed"];
 var CLOUD={vers:{},hash:{},sinHash:{},setVer:0,setHash:"",busy:false,again:false,timer:null,started:false,lastOk:null,err:"",people:[],pendingRender:false};
 function cloudOn(){ return store.settings.cloud==="1"; }
-function stripSins(co){ var c=JSON.parse(JSON.stringify(co)), sins={}; (c.employees||[]).forEach(function(e){ if(e.sin) sins[e.id]=String(e.sin); delete e.sin; }); delete c.pd7aQueue; return {data:c,sins:sins}; }
+function stripSins(co){ var c=unsavedOut(JSON.parse(JSON.stringify(co))), sins={}; (c.employees||[]).forEach(function(e){ if(e.sin) sins[e.id]=String(e.sin); delete e.sin; }); delete c.pd7aQueue; return {data:c,sins:sins}; }
 function sharedSettings(){ var o={}; Object.keys(store.settings||{}).forEach(function(k){ if(LOCAL_SET.indexOf(k)<0) o[k]=store.settings[k]; }); return o; }
 function hashOf(x){ return JSON.stringify(x); }
 async function rpc(name,args){ return await portalApi.q(function(c){ return c.rpc(name,args||{}); }); }
@@ -4492,18 +4525,18 @@ async function cloudPullCompany(id,force,baseOverride){
   var remoteClean=JSON.parse(JSON.stringify(data));
   (data.employees||[]).forEach(function(e){ if(sm[e.id]) e.sin=sm[e.id]; });
   /* this computer has changes not saved yet (e.g. Approve clicked a moment ago): keep them on top of the newer version */
-  var cur=idx>=0?store.companies[idx]:null, baseStr=baseOverride?hashOf(baseOverride):CLOUD.hash[id];
+  var cur=idx>=0?store.companies[idx]:null, baseStr=baseOverride?hashOf(baseOverride):CLOUD.hash[id], drafts=corrDrafts(cur);
   if(cur&&baseStr){ var csp=stripSins(cur);
     if(hashOf(csp.data)!==baseStr){
       var base=JSON.parse(baseStr), local=JSON.parse(JSON.stringify(csp.data)), clash=[];
       renumberNew(base,local,remoteClean); var merged=merge3(base,local,remoteClean,"",clash); merged.id=id;
       (merged.employees||[]).forEach(function(e){ var v=csp.sins[e.id]||sm[e.id]; if(v) e.sin=v; });
-      store.companies[idx]=merged; var dsp=stripSins(data); CLOUD.vers[id]=row.version; CLOUD.hash[id]=hashOf(dsp.data); CLOUD.sinHash[id]=hashOf(dsp.sins);
+      store.companies[idx]=merged; corrKeep(merged,drafts); var dsp=stripSins(data); CLOUD.vers[id]=row.version; CLOUD.hash[id]=hashOf(dsp.data); CLOUD.sinHash[id]=hashOf(dsp.sins);
       if(clash.length) CLOUD.clash=(merged.name||"a company");
       CLOUD.again=true; /* save the combined version right away */
       return true; } }
   if(idx>=0) store.companies[idx]=data; else store.companies.push(data);
-  var sp=stripSins(data); CLOUD.vers[id]=row.version; CLOUD.hash[id]=hashOf(sp.data); CLOUD.sinHash[id]=hashOf(sp.sins);
+  corrKeep(data,drafts); var sp=stripSins(data); CLOUD.vers[id]=row.version; CLOUD.hash[id]=hashOf(sp.data); CLOUD.sinHash[id]=hashOf(sp.sins);
   return true;
 }
 async function cloudPullSettings(force){
@@ -4546,6 +4579,7 @@ async function cloudSync(){
     CLOUD.lastOk=new Date(); CLOUD.err="";
     await _persistNowLocal();
     if(changed) cloudRender();
+    if(CLOUD.corrLost){ alert("The pay run of "+CLOUD.corrLost.join(", ")+" was changed on another computer, so the correction you were making on it was not kept. Nothing of it was saved. Open the pay run and start the correction again if it is still needed."); CLOUD.corrLost=null; }
     if(CLOUD.clash){ msg(CLOUD.clash+" was also changed on another computer at the same moment. Both sets of changes were kept, except a detail you both changed, where the first save was kept: please check it.",""); CLOUD.clash=null; }
   }catch(e){ console.error(e); CLOUD.err=/pc_companies|pc_save|schema cache|relation/i.test(e.message)?"Shared records aren't set up in Supabase yet (run the setup script).":e.message; }
   finally{ CLOUD.busy=false; cloudBadge(); if(CLOUD.again){ CLOUD.again=false; setTimeout(cloudSync,300); } }
@@ -5025,7 +5059,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="777ea7969c48";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="c5ad466a86a3";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
