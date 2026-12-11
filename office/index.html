@@ -71,7 +71,7 @@ html[data-nav="hidden"] .sidebar{display:none}
 .topcount.grey{background:var(--sunk);color:var(--muted)}
 .topcount.red{background:var(--bad-bg);color:var(--bad)}
 .topcount.green{background:var(--ok-bg);color:var(--ok)}
-.topsearch{flex:1 1 260px;max-width:820px;min-width:0;position:relative;margin-left:auto}
+.topsearch{flex:1 1 220px;max-width:820px;min-width:0;position:relative;margin-left:auto}
 .topsearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .topsearch input{width:100%;padding:7px 56px 7px 34px;border:1px solid var(--line);border-radius:9px;background:var(--input);color:var(--ink);font:inherit}
 .topkbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font:inherit;font-size:11px;pointer-events:none}
@@ -92,6 +92,31 @@ html[data-nav="hidden"] .sidebar{display:none}
 .upd{min-width:46px;text-align:center;background:var(--paste);color:var(--accent);border-radius:8px;padding:5px 0;font-weight:700;font-size:12px;line-height:1.2;flex:none}
 .upd.warn{background:var(--warn-bg);color:var(--warn)}
 .kpi.bad b{color:var(--bad)}
+/* company Overview */
+#co-over{margin-top:14px}
+.ov-cur{display:flex;flex-direction:column;gap:14px}
+.ov-cur .ovh{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.ov-cur h3{margin:0;font-size:16px}
+.ov-cur .ovh .pills{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.ov-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:center}
+.ov-stats span{display:block;font-size:12px;color:var(--muted)}
+.ov-stats b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.ov-stats .go{justify-self:end}
+.ov-stats .go button{padding:10px 18px;font-size:14px}
+.ov-note{font-size:12.5px;color:var(--muted);background:var(--sunk);border-radius:8px;padding:9px 12px}
+.ov-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+.ov-row>.panel{margin:0}
+.ov-act{flex:2 1 420px;min-width:0}
+.ov-kv{flex:1 1 240px;min-width:0}
+.ova{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.ova:last-child{border-bottom:0}
+.ova .ic{width:32px;height:32px;border-radius:8px;background:var(--paste);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.ova .ic.warn{background:var(--warn-bg);color:var(--warn)}
+.ova .t{flex:1;min-width:0}
+.ova .when{font-size:12px;color:var(--muted);white-space:nowrap}
+.ovk{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px}
+.ovk span{color:var(--muted)}
+.ovk b{text-align:right;font-weight:600}
 .pagehead .date{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
 @media (max-width:900px){
   .frame{grid-template-columns:minmax(0,1fr)}
@@ -344,9 +369,11 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     <button type="button" data-top="today"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Today</button>
     <span class="topsep" aria-hidden="true"></span>
     <button type="button" data-top="late"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>Overdue <span class="topcount red" id="tc-late">0</span></button>
-    <button type="button" data-top="sub"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours to review <span class="topcount grey" id="tc-sub">0</span></button>
+    <button type="button" data-top="todo" title="Payroll to do in the next 7 days"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Due in 7 days <span class="topcount grey" id="tc-todo">0</span></button>
+    <button type="button" data-top="sub" title="Client hours to approve"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hours to review <span class="topcount grey" id="tc-sub">0</span></button>
+    <button type="button" data-top="app" title="Approved, paystubs not made"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 12h6M10 16h6"/></svg>Paystubs to make <span class="topcount grey" id="tc-app">0</span></button>
     <span class="topsep" aria-hidden="true"></span>
-    <button type="button" data-top="appr"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>Emails <span class="topcount green" id="tc-appr">0</span></button>
+    <button type="button" data-top="appr" title="Emails to approve"><svg class="navicon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>Emails <span class="topcount green" id="tc-appr">0</span></button>
   </nav>
   <div class="topsearch" role="search">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -362,16 +389,7 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
     <div class="pagehead"><h1>Today<span class="date" id="dash-date"></span></h1></div>
     <div id="arrivals" class="subbox" hidden></div>
     <div id="bk-warn" class="subbox" hidden style="border-color:var(--bad);background:var(--bad-bg);color:var(--bad);margin-bottom:12px"></div>
-    <div class="kpis">
-      <!-- owner FM, 2026-12-08: "make these clickable" -->
-      <button type="button" class="kpi bad" data-kpi="late"><span>Overdue</span><b id="k-late">0</b></button>
-      <button type="button" class="kpi" data-kpi="todo"><span>Payroll to do in the next 7 days</span><b id="k-todo">0</b></button>
-      <!-- owner FM, 2026-12-09: "I WANT IN THE DASHBOARD, CLIENT SEND HOURS AND NOT APPROVED FROM US" -->
-      <button type="button" class="kpi" data-kpi="sub"><span>Client hours to approve</span><b id="k-sub">0</b></button>
-      <button type="button" class="kpi" data-kpi="app"><span>Approved, paystubs not made</span><b id="k-app">0</b></button>
-      <button type="button" class="kpi" data-kpi="appr"><span>Emails to approve</span><b id="k-appr">0</b></button>
-      <!-- owner FM, 2026-12-08: "no need for this one" (CRA remittances tile removed; the Remittances page keeps the amounts) -->
-    </div>
+    <!-- owner FM, 2026-12-11: "if these will be on the menu on the top, remove these boxes": the five counts are tabs in the top bar -->
     <div class="today">
       <div class="panel q" id="dash-q">
         <div class="phead"><strong>Work queue</strong><span class="sub">What needs you first, then the next pay dates (2 weeks). One button for the next step.</span></div>
@@ -398,9 +416,18 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
   <section id="v-co" hidden>
     <div class="cohead"><button type="button" class="linkbtn" id="co-back">‹ All companies</button><h2 id="co-title"></h2><span class="sub" id="co-sub"></span><span class="pill warn" id="co-lockpill" hidden title="This company is locked with a password. It locks again when you leave it.">Locked: closes when you leave</span></div>
     <div class="tabs" id="co-tabs" role="tablist" style="margin-top:12px">
-      <button class="tab" data-tab="run" type="button">Pay run</button><button class="tab" data-tab="emp" type="button">Employees</button><button class="tab" data-tab="hist" type="button">History</button><button class="tab" data-tab="remit" type="button">Remittances (PD7A)</button><button class="tab" data-tab="ye" type="button">Year-end (T4 / ROE)</button><button class="tab" data-tab="setup" type="button">Setup</button>
+      <button class="tab" data-tab="over" type="button">Overview</button><button class="tab" data-tab="run" type="button">Pay run</button><button class="tab" data-tab="emp" type="button">Employees</button><button class="tab" data-tab="hist" type="button">History</button><button class="tab" data-tab="remit" type="button">Remittances (PD7A)</button><button class="tab" data-tab="ye" type="button">Year-end (T4 / ROE)</button><button class="tab" data-tab="setup" type="button">Setup</button>
     </div>
 
+    <!-- Overview (owner FM, 2026-12-11, chose "Look + new screens"): the current pay run, what happened lately, and the
+         company at a glance -->
+    <div class="co-pane" id="co-over" hidden>
+      <div class="panel ov-cur" id="ov-cur"></div>
+      <div class="ov-row">
+        <div class="panel ov-act"><div class="phead"><strong>Recent activity</strong></div><div id="ov-act"></div></div>
+        <div class="panel ov-kv"><div class="phead"><strong>At a glance</strong></div><div id="ov-kv"></div></div>
+      </div>
+    </div>
     <div class="panel co-pane" id="co-run">
       <div id="run-list" hidden></div>
       <div id="run-one">
@@ -2715,7 +2742,7 @@ function renderDash(){
     var rem=monthRemit(co,py,pm); k.remit=r2(k.remit+rem.total);
     rows.push({co:co,per:per,st:st,dl:dl,rem:rem,todo:todo,app:st==="approved",sub:sub,late:late});
   });
-  $("k-co").textContent=store.companies.filter(function(c){return !c.archived;}).length; $("k-todo").textContent=k.todo; $("k-app").textContent=k.app; $("k-sub").textContent=k.sub; $("k-late").textContent=k.late||0;
+  $("k-co").textContent=store.companies.filter(function(c){return !c.archived;}).length; 
   $("dash-date").textContent=new Date(now+"T12:00:00").toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
   renderQueue(); renderSoon(); topCounts();
   /* the tiles filter the Companies list (owner FM, 2026-12-08: "make these clickable") */
@@ -2751,6 +2778,40 @@ function renderQueue(){ var it=queueItems(), tb=$("dash-q-rows"); if(!tb) return
     var who=[(FREQ[co.freq]||{}).label||"",co.employees.filter(function(e){return e.active!==false;}).length+" employee(s)"].filter(Boolean).join(" · ");
     return '<tr><td><a href="#" data-qopen="'+esc(co.id)+'" data-qper="'+esc(x.per.payDate)+'"><b>'+esc(co.name||"(unnamed company)")+'</b></a><div class="sub">'+esc(who)+"</div></td><td"+(x.late?' class="late"':"")+">"+longDate(x.per.payDate)+(x.per.start?'<div class="sub">'+periodText(x.per.start,x.per.end)+"</div>":"")+"</td><td>"+(x.late?'<span class="pill bad">Overdue</span> ':"")+pill(x.kind==="sub"?"submitted":x.kind==="app"?"approved":statusOf(co,x.per))+'</td><td class="num"><button type="button" class="'+(main?"sm":"ghost sm")+'" data-qopen="'+esc(co.id)+'" data-qper="'+esc(x.per.payDate)+'">'+esc(s[0])+"</button></td></tr>"; }).join("")+(it.length>15?'<tr><td colspan="4" class="sub">'+(it.length-15)+" more in the Companies list below.</td></tr>":""):'<tr><td colspan="4" class="empty">Nothing needs you right now.</td></tr>'; }
 $("dash-q-rows").addEventListener("click",function(ev){ var b=ev.target.closest("[data-qopen]"); if(!b) return; ev.preventDefault(); openPayRun(b.dataset.qopen,b.dataset.qper); });
+/* ---------- company Overview ---------- */
+var OV_IC={ok:'<path d="M5 12l5 5 9-10"/>',doc:'<path d="M7 3h8l4 4v14H7z"/><path d="M10 12h6M10 16h6"/>',mail:'<path d="M4 6h16v12H4zM4 7l8 6 8-6"/>',up:'<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',dot:'<circle cx="12" cy="12" r="4"/>'};
+function ovIcon(k,warn){ return '<span class="ic'+(warn?" warn":"")+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+OV_IC[k]+"</svg></span>"; }
+function ovWhen(at){ var d=new Date(at); return isNaN(d)?"":d.toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }
+function renderOver(){ var co=CO(), now=today(), per=nextPeriod(co);
+  /* the pay run to look at: hours sent by the client or an approved run come first, then the next pay period */
+  var waiting=(co.runs||[]).filter(function(r){ return !r.correcting&&(r.status==="approved"||(r.status==="submitted"&&r.submission)); }).sort(function(a,b){ return a.payDate<b.payDate?-1:1; })[0];
+  if(waiting) per=findPer(co,waiting.payDate)||per;
+  var h="";
+  if(!per) h='<div class="ovh"><h3>Current pay run</h3></div><p class="warn" style="margin:0">Set up the pay calendar on the <b>Setup</b> tab first (frequency, first period start and first pay date).</p><div><button type="button" class="sm" data-ovtab="setup">Open Setup</button></div>';
+  else { var run=runFor(co,per), st=statusOf(co,per), c=runCalc(co,run||{payDate:per.payDate,start:per.start,end:per.end,no:per.no,entries:{}}), late=isLate(co,per,now);
+    var hrs=r2(c.rows.reduce(function(t,r){ return t+N(r.insHrs); },0)), sub=run&&run.submission;
+    var kind=st==="submitted"?"sub":st==="approved"?"app":st, step=(Q_STEP[kind]||["Open pay run"])[0];
+    h='<div class="ovh"><div><h3>Current pay run</h3><div class="sub">#'+per.no+" · "+periodText(per.start,per.end)+(hoursBy(co)!=="us"&&["submitted","approved"].indexOf(st)<0?" · client deadline "+longDate(portalDeadline(co,per)):"")+'</div></div><div class="pills">'+(late?'<span class="pill bad">Overdue</span>':"")+pill(st)+"</div></div>"+
+      '<div class="ov-stats"><div><span>Pay date</span><b'+(late?' class="bad-t"':"")+">"+shortDate(per.payDate)+'</b></div><div><span>Employees paid</span><b>'+c.rows.length+'</b></div><div><span>'+(sub?"Hours received":"Hours (usual if none typed)")+'</span><b>'+money(hrs)+'</b></div><div><span>Gross (estimate)</span><b>'+m$(c.tot.gross)+'</b></div><div class="go"><button type="button" data-ovrun="'+per.payDate+'">'+esc(step)+" ›</button></div></div>";
+    var ch=(sub&&sub.changes||[]).filter(function(x){ return !x.undone; });
+    if(sub) h+='<div class="ov-note">Client sent the hours '+esc(ovWhen(sub.at))+(sub.by?" ("+esc(sub.by)+")":"")+"."+(ch.length?" They also changed "+ch.length+" employee detail"+(ch.length===1?"":"s")+': <b>'+esc(ch.slice(0,3).map(function(x){ return x.name+": "+x.label; }).join("; "))+'</b>. <button type="button" class="linkbtn" data-ovrun="'+per.payDate+'">See and undo</button>':"")+"</div>"; }
+  $("ov-cur").innerHTML=h;
+  /* recent activity, newest first, from every pay run's history */
+  var ev=[]; (co.runs||[]).forEach(function(r){
+    (r.log||[]).forEach(function(l){ var w=String(l.what||""), k=/^Approved/.test(w)?"ok":/paystub|Paystubs/.test(w)?"doc":/Reminder|email/i.test(w)?"mail":/Correct/.test(w)?"pen":"dot";
+      ev.push({at:l.at,k:k,warn:k==="pen",h:w.replace(/:.*$/,""),s:"Pay of "+longDate(r.payDate)+(/:/.test(w)?" · "+w.replace(/^[^:]*:\s*/,""):"")}); });
+    if(r.submission&&r.submission.at) ev.push({at:r.submission.at,k:"up",h:"Hours received from the client",s:"Pay of "+longDate(r.payDate)+(r.submission.file?" · "+r.submission.file:"")}); });
+  ev.sort(function(a,b){ return String(a.at)<String(b.at)?1:-1; });
+  $("ov-act").innerHTML=ev.length?ev.slice(0,8).map(function(x){ return '<div class="ova">'+ovIcon(x.k,x.warn)+'<div class="t"><b>'+esc(x.h)+'</b><div class="sub">'+esc(x.s)+'</div></div><div class="when">'+esc(ovWhen(x.at))+"</div></div>"; }).join(""):'<p class="sub">Nothing yet. Finished pay runs, approvals and client submissions show here.</p>';
+  /* at a glance */
+  var y=yearOf(now), ytd=0, paid=0; (co.runs||[]).forEach(function(r){ if(r.status==="paid"&&yearOf(r.payDate)===y&&r.tot){ ytd=r2(ytd+N(r.tot.gross)); paid++; } });
+  var act=co.employees.filter(function(e){ return e.active!==false; }), miss=act.filter(function(e){ return empMissing(e).length; }).length, nosin=act.filter(function(e){ return !e.sin; }).length;
+  var lastPaid=(co.runs||[]).filter(function(r){ return r.status==="paid"; }).map(function(r){ return r.payDate; }).sort().pop();
+  var kv=[["Pay runs finished in "+y,String(paid)],["Gross pay "+y,m$(ytd)],["Next PD7A due",lastPaid?longDate(dueDate(co,per?per.payDate:lastPaid)):"–"],["Who enters the hours",HB_LABEL[hoursBy(co)]],["Contact",co.contact||"–"],["Paystubs go to",co.emailMode==="employees"?"Each employee":"The company contact"],["Active employees",String(act.length)]];
+  $("ov-kv").innerHTML=kv.map(function(x){ return '<div class="ovk"><span>'+esc(x[0])+"</span><b>"+esc(x[1])+"</b></div>"; }).join("")+
+    (miss||nosin?'<div class="ovk"><span>Missing setup</span><b class="bad-t">'+[miss?miss+" employee(s) incomplete":"",nosin?nosin+" without SIN":""].filter(Boolean).join(", ")+' · <button type="button" class="linkbtn" data-ovtab="emp">Fix</button></b></div>':'<div class="ovk"><span>Missing setup</span><b>None</b></div>');
+}
+$("co-over").addEventListener("click",function(ev){ var b=ev.target.closest("[data-ovrun]"); if(b){ openPayRun(view.co,b.dataset.ovrun); return; } var t=ev.target.closest("[data-ovtab]"); if(t){ view.tab=t.dataset.ovtab; render(); } });
 function openPayRun(id,pd){ view.page="co"; view.co=id; view.tab="run"; view.per=pd; view.plist=false; render(); window.scrollTo(0,0); }
 /* Coming up: the next CRA dates and client deadlines */
 function soonBox(d,warn){ var t=new Date(d+"T12:00:00"); return '<div class="upd'+(warn?" warn":"")+'">'+t.toLocaleDateString("en-CA",{month:"short"}).replace(".","").toUpperCase()+"<br>"+t.getDate()+"</div>"; }
@@ -2767,14 +2828,17 @@ function renderSoon(){ var box=$("dash-soon-list"); if(!box) return; var now=tod
   it.sort(function(a,b){ return a.d<b.d?-1:1; });
   box.innerHTML=it.length?it.slice(0,6).map(function(x){ return '<div class="upi">'+soonBox(x.d,x.w)+'<div><b>'+esc(x.h)+'</b><div class="sub">'+esc(x.s)+"</div></div></div>"; }).join(""):'<p class="sub">Nothing in the next two weeks.</p>'; }
 /* top bar: counts, tabs, search, menu */
-function topCounts(){ var now=today(), late=0, sub=0;
-  store.companies.forEach(function(co){ if(co.archived) return; if(isLate(co,nextPeriod(co),now)) late++; if((co.runs||[]).some(function(r){ return r.status==="submitted"&&r.submission&&!r.correcting; })) sub++; });
-  $("tc-late").textContent=late; $("tc-sub").textContent=sub; $("tc-appr").textContent=typeof APPR!=="undefined"?APPR.rows.length:0;
-  var on=view.page==="dash"?(["late","sub"].indexOf(view.kpi)>=0?view.kpi:"today"):"";
+function topCounts(){ var now=today(), late=0, sub=0, todo=0, app=0;
+  store.companies.forEach(function(co){ if(co.archived) return; var per=nextPeriod(co), st=per?statusOf(co,per):"";
+    if(isLate(co,per,now)) late++; if((co.runs||[]).some(function(r){ return r.status==="submitted"&&r.submission&&!r.correcting; })) sub++;
+    if(per&&["approved","paid","nopay"].indexOf(st)<0&&per.payDate<=addDays(now,7)) todo++; if(st==="approved") app++; });
+  $("tc-late").textContent=late; $("tc-sub").textContent=sub; $("tc-todo").textContent=todo; $("tc-app").textContent=app; $("tc-appr").textContent=typeof APPR!=="undefined"?APPR.rows.length:0;
+  var on=view.page==="dash"?(["late","todo","sub","app"].indexOf(view.kpi)>=0?view.kpi:"today"):"";
   qa("[data-top]").forEach(function(b){ b.classList.toggle("on",b.dataset.top===on); if(b.dataset.top===on) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); }); }
 $("topbar").addEventListener("click",function(ev){ var b=ev.target.closest("[data-top]"); if(!b) return; var k=b.dataset.top;
-  view.page="dash"; view.kpi=k==="late"||k==="sub"?k:null; render(); window.scrollTo(0,0);
-  if(k==="late"||k==="sub") $("dash-rows").closest(".panel").scrollIntoView({block:"start"});
+  var f=["late","todo","sub","app"].indexOf(k)>=0;
+  view.page="dash"; view.kpi=f?k:null; render(); window.scrollTo(0,0);
+  if(f) $("dash-rows").closest(".panel").scrollIntoView({block:"start"});
   if(k==="appr"){ var p=$("dash-appr"); if(p&&!p.hidden) p.scrollIntoView({block:"start"}); else msg("No email is waiting for approval.","ok"); } });
 $("top-new").addEventListener("click",function(){ $("dash-add").click(); });
 $("top-menu").addEventListener("click",function(){ var h=document.documentElement, hide=h.dataset.nav!=="hidden"; if(hide) h.dataset.nav="hidden"; else delete h.dataset.nav; this.setAttribute("aria-label",hide?"Show the menu":"Hide the menu"); try{ localStorage.setItem("pc-nav",hide?"hidden":""); }catch(e){} });
@@ -2789,7 +2853,7 @@ function topPaint(){ var r=topFind($("top-q").value), box=$("top-res"); TOPSEL=M
   if(!$("top-q").value.trim()){ box.hidden=true; return; }
   box.hidden=false; box.innerHTML=r.length?r.map(function(x,i){ return '<button type="button" role="option" data-ti="'+i+'"'+(i===TOPSEL?' class="sel" aria-selected="true"':"")+"><b>"+esc(x.h)+'</b><span class="sub">'+esc(x.s)+"</span></button>"; }).join(""):'<div class="sub" style="padding:8px 10px">No company or employee matches.</div>'; }
 function topGo(i){ var x=topFind($("top-q").value)[i]; if(!x) return; $("top-q").value=""; $("top-res").hidden=true; $("top-q").blur();
-  if(x.e){ empSel=x.e.id; openCo(x.co.id,"emp"); } else openCo(x.co.id); }
+  if(x.e){ empSel=x.e.id; openCo(x.co.id,"emp"); } else openCo(x.co.id,"over"); }
 $("top-q").addEventListener("input",function(){ TOPSEL=0; topPaint(); });
 $("top-q").addEventListener("keydown",function(ev){ var n=topFind(this.value).length;
   if(ev.key==="ArrowDown"){ TOPSEL=Math.min(n-1,TOPSEL+1); topPaint(); ev.preventDefault(); }
@@ -2802,7 +2866,7 @@ document.addEventListener("keydown",function(ev){ if((ev.ctrlKey||ev.metaKey)&&!
 document.addEventListener("click",function(ev){ var b=ev.target.closest("[data-kpi]"); if(!b) return; var k=b.dataset.kpi;
   if(k==="appr"){ var p=$("dash-appr"); if(p&&!p.hidden) p.scrollIntoView({behavior:"smooth",block:"start"}); else msg("No email is waiting for approval.","ok"); return; }
   view.kpi=k==="all"||view.kpi===k?null:k; renderDash(); $("dash-rows").closest(".panel").scrollIntoView({behavior:"smooth",block:"start"}); });
-$("dash-rows").addEventListener("click",function(ev){ var rs=ev.target.closest("[data-restore]"); if(rs){ restoreCo(store.companies.find(function(c){return c.id===rs.dataset.restore;})); return; } var b=ev.target.closest("[data-open]"); if(!b) return; ev.preventDefault(); openCo(b.dataset.open); });
+$("dash-rows").addEventListener("click",function(ev){ var rs=ev.target.closest("[data-restore]"); if(rs){ restoreCo(store.companies.find(function(c){return c.id===rs.dataset.restore;})); return; } var b=ev.target.closest("[data-open]"); if(!b) return; ev.preventDefault(); openCo(b.dataset.open,"over"); });
 $("dash-add").addEventListener("click",function(){ var co=newCompany(); store.companies.push(co); persist(); openCo(co.id,"setup"); });
 async function sendReminder(co,per){
   var run=ensureRun(co,per), wb=submissionWorkbook(co,run), nm=clean(co.name)+" - Payroll "+per.payDate+".xlsx";
@@ -2827,7 +2891,7 @@ function render(){
   $("co-sub").textContent=[(FREQ[co.freq]||{}).label,co.bn?"RP "+co.bn:"",co.employees.length+" employee(s)"].filter(Boolean).join(" · ");
   qa("#co-tabs .tab").forEach(function(b){ b.setAttribute("aria-selected",b.dataset.tab===view.tab); });
   qa(".co-pane").forEach(function(p){ p.hidden=p.id!=="co-"+view.tab; });
-  ({run:renderRun,emp:renderEmps,hist:renderHist,remit:renderRemit,ye:renderYE,setup:renderSetup})[view.tab]();
+  ({over:renderOver,run:renderRun,emp:renderEmps,hist:renderHist,remit:renderRemit,ye:renderYE,setup:renderSetup})[view.tab]();
 }
 $("co-back").addEventListener("click",function(){ view.page="dash"; render(); });
 qa("#co-tabs .tab").forEach(function(b){ b.addEventListener("click",function(){ view.tab=b.dataset.tab; render(); }); });
@@ -4472,7 +4536,7 @@ function apprHtml(rows,withCo){
 }
 async function apprPaint(){
   await apprLoad();
-  var d=$("dash-appr"); if(d){ d.hidden=!APPR.rows.length&&!APPR.err; $("dash-appr-n").textContent=APPR.rows.length; $("k-appr").textContent=APPR.rows.length; if($("tc-appr")) $("tc-appr").textContent=APPR.rows.length;
+  var d=$("dash-appr"); if(d){ d.hidden=!APPR.rows.length&&!APPR.err; $("dash-appr-n").textContent=APPR.rows.length; if($("tc-appr")) $("tc-appr").textContent=APPR.rows.length;
     if(view.page==="dash") upcomingPaint(); $("dash-appr-list").innerHTML=APPR.err?'<p class="warn">Could not load the emails to approve: '+esc(APPR.err)+"</p>":apprHtml(APPR.rows,true); }
   var co=CO(), pb=$("run-appr"); if(pb){ var per=view.page==="co"&&co&&view.per, mine=per?APPR.rows.filter(function(r){ return r.company_id===co.id&&(r.pay_date===view.per||r.kind==="pd7a"); }):[];
     pb.hidden=!mine.length; $("run-appr-list").innerHTML=apprHtml(mine,false); }
@@ -5196,7 +5260,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="4319f67177eb";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="ed988930c420";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
