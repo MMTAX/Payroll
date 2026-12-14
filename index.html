@@ -319,7 +319,7 @@ function renderEmps(){
     h+='<div class="emp new" data-new="'+esc(n.tmp)+'"><div class="eh"><div><div class="nm">'+esc(nm||"New employee")+' <span class="pill warn">new</span></div><div class="meta">Fill in what you have; your accountant completes the rest.</div></div>'+(st.locked?"":'<button type="button" class="tog" data-del="'+esc(n.tmp)+'" style="color:var(--bad)">Remove</button>')+'</div><div class="eb">'+
       (st.locked?"":'<div class="scan"><button type="button" class="ghost" data-scan="'+esc(n.tmp)+'">Fill from a photo of an ID</button><span class="sub" data-scanmsg>Driver\'s licence or passport: fills the name and address. The photo is read on this device only: it is not saved or sent.</span></div>')+
       '<div class="fs"><h4>Personal</h4><div class="g2">'+inp("first","First name",n.first,dis,{ac:"off"})+inp("last","Last name",n.last,dis,{ac:"off"})+inp("email","Email (for pay stubs)",n.email,dis,{type:"email",im:"email"})+
-        inp("sin","SIN (optional)",n.sin,dis,{im:"numeric",ph:"123 456 789",ac:"off",hint:"If you don't have it yet, leave it blank: your accountant will ask the employee."})+"</div></div>"+
+        (n.sinSaved&&!n.sin?inp("sin","SIN (optional)","",dis,{im:"numeric",ph:"Saved (hidden)",ac:"off",hint:"Saved and protected: it is not shown again. Type it only to change it."}):inp("sin","SIN (optional)",n.sin,dis,{im:"numeric",ph:"123 456 789",ac:"off",hint:"If you don't have it yet, leave it blank: your accountant will ask the employee."}))+"</div></div>"+
       '<div class="fs"><h4>Address</h4><div class="g2">'+inp("addr1","Street address",n.addr1,dis,{full:true})+inp("addr2","City, province, postal code",n.addr2,dis,{full:true})+"</div></div>"+
       '<div class="fs"><h4>Job and pay</h4><div class="g2">'+inp("position","Position",n.position,dis)+inp("hire","Start date",n.hire,dis,{type:"date"})+
         '<label>Paid<select data-k="ptype"'+dis+'><option'+(n.ptype==="Salary"?"":" selected")+'>Hourly</option><option'+(n.ptype==="Salary"?" selected":"")+">Salary</option></select></label>"+
@@ -436,7 +436,7 @@ window.addEventListener("beforeunload",function(e){ if(st.dirty){ e.preventDefau
 if(!api){ show("v-setup"); } else start().catch(function(x){ show("v-login"); $("l-err").textContent=x.message; });
 })();
 </script>
-<script>window.__BUILD="b8ac8ace4310";window.__APPKEY="portal";window.__VURL="version.json";
+<script>window.__BUILD="13e555131e37";window.__APPKEY="portal";window.__VURL="version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
