@@ -1607,6 +1607,18 @@ do $p$ begin
     create policy subs_read on public.submissions for select to authenticated
       using ((public.is_admin() and public.pc_can_open(company_id)) or public.has_company(company_id));
   end if;
+  -- audit 2026-12-13 (M25): a portal link or a portal sign-in for a locked company can't be made, changed or read by a
+  -- computer that can't open it (it used to be a way around the lock: own link or own access, then the portal)
+  if to_regclass('public.company_links') is not null then
+    drop policy if exists links_admin on public.company_links;
+    create policy links_admin on public.company_links for all to authenticated
+      using (public.is_admin() and public.pc_can_open(company_id)) with check (public.is_admin() and public.pc_can_open(company_id));
+  end if;
+  if to_regclass('public.company_access') is not null then
+    drop policy if exists access_admin on public.company_access;
+    create policy access_admin on public.company_access for all to authenticated
+      using (public.is_admin() and public.pc_can_open(company_id)) with check (public.is_admin() and public.pc_can_open(company_id));
+  end if;
 end $p$;
 
 -- a locked company is never removed from the client portal by an office computer that cannot see it
@@ -2193,10 +2205,15 @@ var RATES={
 RATES[2027]={cppRate:0.0575,cppBase:0.0475,cppAdd1:0.01,cppMax:4209.00,cppBaseMax:3477.00,cppExempt:3500,ympe:76700,yampe:87400,cpp2Rate:0.04,cpp2Max:428,eiRate:0.0164,eiMax:1161.12,mie:70800,eiEr:1.4,
     fedLow:0.14,cea:1540,bpaMax:16879,bpaMin:15214,bpaLo:186157,bpaHi:265203,fed:[[0,0.14,0],[60044,0.205,3903],[120088,0.26,10508],[186157,0.29,16092],[265203,0.33,26701]],
     onLow:0.0505,onBpa:13261,onSur1:5940,onSur2:7603,onS2:306,onDep:566,on:[[0,0.0505,0],[55023,0.0915,2256],[110049,0.1116,4468],[150000,0.1216,5968],[220000,0.1316,8168]]};
-RATES[2025]=Object.assign({},RATES[2026],{cppMax:4034.10,cppBaseMax:3356.10,ympe:71300,yampe:81200,cpp2Max:396,eiRate:0.0164,eiMax:1077.48,mie:65700});
+/* 2025: only the CPP and EI amounts (used by 2025 T4 boxes 24 and 26). The 2025 income tax tables are NOT loaded, so a
+   2025 pay cannot be approved (audit 2026-12-13, M24: they used to be paid with the 2026 tax tables). */
+RATES[2025]=Object.assign({},RATES[2026],{cppMax:4034.10,cppBaseMax:3356.10,ympe:71300,yampe:81200,cpp2Max:396,eiRate:0.0164,eiMax:1077.48,mie:65700,partial:true});
 var OHP=[[0,0,0,0],[20000,0,0.06,300],[36000,300,0.06,450],[48000,450,0.25,600],[72000,600,0.25,750],[200000,750,0.25,900]];
 var BONUS_FLAT=0.15, BONUS_LIMIT=5000, OT_MULT=1.5;
-function ratesFor(y){ return RATES[y]||RATES[2026]; }
+/* A year with no CRA table is shown with the newest table loaded, marked, and can't be approved (ratesReady). */
+function ratesFor(y){ return RATES[y]||RATES[Math.max.apply(null,Object.keys(RATES).map(Number))]; }
+/* the full CRA tables (CPP, EI and income tax) for this year are in Payroll Centre (audit 2026-12-13, M24) */
+function ratesReady(y){ var R=RATES[y]; return !!(R&&!R.partial); }
 function look(tbl,a){ var r=tbl[0]; for(var i=0;i<tbl.length;i++) if(a>=tbl[i][0]) r=tbl[i]; return r; }
 
 /* ===================== pay calendar ===================== */
@@ -3115,7 +3132,7 @@ function renderRun(){
   var run=runFor(co,per), st=statusOf(co,per), locked=run&&(run.status==="approved"||run.status==="paid"||run.status==="nopay");
   var hb=hoursBy(co);
   $("run-pill").innerHTML=(run&&run.correcting&&st!=="approved"?'<span class="pill warn">Correcting</span>':pill(st))+' <span class="sub">'+(hb!=="us"?"Client deadline "+longDate(portalDeadline(co,per))+" · ":"")+"CRA due "+longDate(dueDate(co,per.payDate))+"</span>"+(per.usual?'<div class="sub" style="margin-top:4px">Pay date moved from '+longDate(per.usual)+" (usual date).</div>":"");
-  if(!RATES[yearOf(per.payDate)]) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates. Get the updated Payroll Centre before approving.</div>';
+  if(!ratesReady(yearOf(per.payDate))) $("run-pill").innerHTML+='<div class="warn" style="margin-top:6px;font-weight:600">Pay date in '+yearOf(per.payDate)+': the CRA rates for '+yearOf(per.payDate)+' are not loaded yet, so these amounts use '+Math.max.apply(null,Object.keys(RATES).map(Number))+' rates and the pay can\'t be approved. Get the updated Payroll Centre first.</div>';
   $("run-approve").hidden=!!locked; $("run-unapprove").hidden=!(run&&run.status==="approved");
   $("run-nopay").hidden=!!locked||!!(run&&run.correcting); $("run-remind").hidden=!!locked; $("run-sheet").hidden=$("run-import").hidden=!!locked||hb!=="excel"; $("run-mvopen").hidden=!!locked; $("run-nopayundo").hidden=!(run&&run.status==="nopay");
   var cp=chosenPer(co); if(cp&&cp.payDate===per.payDate) $("run-pill").innerHTML+='<div class="sub" style="margin-top:4px">Open for the client to fill the hours: the client portal shows this pay period (submit by '+longDate(portalDeadline(co,per))+') until you approve it.</div>';
@@ -3180,7 +3197,8 @@ function runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb){
   /* checks before approving: only while the pay run can still change */
   var ck=[], add=function(k,h){ ck.push('<div class="ck1 '+k+'"><span class="m" aria-hidden="true">'+(k==="ok"?"✓":k==="warn"?"!":"i")+"</span><span>"+h+"</span></div>"); };
   if(!locked&&!nop&&emps.length){
-    var y=yearOf(per.payDate); if(RATES[y]) add("ok","CPP, EI and income tax use the "+y+" CRA rates."); else add("warn","The CRA rates for "+y+" are not loaded yet: get the updated Payroll Centre before approving.");
+    var y=yearOf(per.payDate); if(ratesReady(y)) add("ok","CPP, EI and income tax use the "+y+" CRA rates."); else add("warn","The CRA rates for "+y+" are not loaded yet, so this pay can't be approved: get the updated Payroll Centre first.");
+    if(negNetMsg(calc)) add("warn",esc(negNetMsg(calc).replace(/^Not approved: /,"Can't be approved yet: ")));
     var before=(co.runs||[]).filter(function(r){ return r.status==="paid"&&yearOf(r.payDate)===y&&r.payDate<per.payDate; }).length;
     if(noYtd.length) add("warn","Year-to-date starts with this pay for <b>"+esc(noYtd.map(empName).join(", "))+"</b>. If they were paid earlier in "+y+", enter their opening balances first.");
     else add("ok","Year-to-date includes "+before+" earlier pay"+(before===1?"":"s")+" this year, so CPP, EI and tax stop at the yearly maximums.");
@@ -3214,7 +3232,7 @@ function plYears(co){ var nx=nextPeriod(co), y1=Math.max(yearOf(today()),nx?year
 function plPeriods(co,y){ var nx=nextPeriod(co), cal=calendar(co,(y+1)+"-01-31").filter(function(p){ return yearOf(p.payDate)===y; });
   if(nx){ var i=cal.findIndex(function(p){ return p.payDate===nx.payDate; }); if(i>=0) cal=cal.slice(0,i+5); else if(nx.payDate<y+"-01-01") cal=[]; }
   return cal; }
-function plCan(co,p){ var r=runFor(co,p), st=r?r.status:"open"; return ["approved","paid","nopay"].indexOf(st)<0&&!!RATES[yearOf(p.payDate)]&&!(r&&r.correcting); }
+function plCan(co,p){ var r=runFor(co,p), st=r?r.status:"open"; return ["approved","paid","nopay"].indexOf(st)<0&&ratesReady(yearOf(p.payDate))&&!(r&&r.correcting); }
 function renderPlist(co){
   var per=curPer(co), ys=plYears(co), y=view.plYear&&ys.indexOf(view.plYear)>=0?view.plYear:yearOf(per.payDate), list=plPeriods(co,y), nx=nextPeriod(co), tick=PL_TICK[co.id]||(PL_TICK[co.id]={});
   var h='<div class="phead"><strong>Pay periods</strong><select id="pl-year" aria-label="Year">'+ys.map(function(v){ return '<option'+(v===y?" selected":"")+">"+v+"</option>"; }).join("")+'</select><span class="sub">Click a pay period to open it. Tick several to approve them and make their paystubs in one go.</span></div>';
@@ -3250,6 +3268,8 @@ async function plGo(){
   try{
     for(var k=0;k<todo.length;k++){ var p=todo[k];
       view.plist=false; view.per=p.payDate; render(); var run=ensureRun(co,p);
+      if(!ratesReady(yearOf(p.payDate))){ msg(noRatesMsg(p),""); break; }
+      if(negNetMsg(runCalc(co,run))){ msg("Stopped at "+longDate(p.payDate)+". "+negNetMsg(runCalc(co,run)),""); break; }
       if(!runCalc(co,run).rows.length){ msg("Stopped at "+longDate(p.payDate)+": nobody is being paid in that period.",""); break; }
       run.status="approved"; run.approvedAt=new Date().toISOString(); run.log.push({at:run.approvedAt,what:"Approved (several pay periods at once)"}); persist(); renderRun();
       msg("Pay period "+(k+1)+" of "+todo.length+" ("+longDate(p.payDate)+"): making the paystubs…","");
@@ -3325,6 +3345,8 @@ $("run-import").addEventListener("click",function(){ $("imp-file").dataset.co=CO
 $("run-approve").addEventListener("click",function(){ var co=CO(), per=curPer(co), run=ensureRun(co,per), c=runCalc(co,run);
   var probs=c.rows.filter(function(r){ var e=co.employees.find(function(x){return x.id===r.empId;}); return empMissing(e).length; });
   if(!c.rows.length){ alert("Nobody is being paid in this period."); return; }
+  if(!ratesReady(yearOf(per.payDate))){ alert(noRatesMsg(per)); return; }
+  if(negNetMsg(c)){ alert(negNetMsg(c)); return; }
   if(probs.length&&!confirm(probs.length+" employee(s) have missing setup details (see Employees). Approve anyway?")) return;
   var prev=(co.runs||[]).filter(function(r){return r.payDate<per.payDate&&r.status!=="paid"&&r.status!=="open"&&r.status!=="nopay"&&yearOf(r.payDate)===per.year;});
   if(prev.length&&!confirm("An earlier pay period this year is approved but not finished. Year-to-date amounts only include finished (paid) periods. Approve anyway?")) return;
@@ -3364,8 +3386,15 @@ function corrDrafts(co){ return ((co&&co.runs)||[]).filter(function(r){ return r
 /* a newer version came from the shared records: keep working on the correction if that pay run wasn't changed there */
 function corrKeep(co,drafts){ (drafts||[]).forEach(function(d){ co.runs=co.runs||[]; var i=co.runs.findIndex(function(r){ return r.payDate===d.payDate; });
   if(i>=0&&same3(corrSaved(d),corrSaved(co.runs[i]))) co.runs[i]=d; else CLOUD.corrLost=(CLOUD.corrLost||[]).concat([longDate(d.payDate)]); }); }
+/* audit 2026-12-13 (M24): no pay is approved or corrected without the full CRA tables of its year */
+/* audit 2026-12-13 (M25): a pay with a negative net (deductions bigger than the pay) is never approved */
+function negNetMsg(c){ var neg=c.rows.filter(function(r){ return N(r.net)<0; }); if(!neg.length) return "";
+  return "Not approved: net pay is below zero for "+neg.map(function(r){ return r.name+" (-$"+money(-N(r.net))+")"; }).join(", ")+". Lower a deduction, loan repayment or typed income tax, then approve."; }
+function noRatesMsg(per){ var y=yearOf(per.payDate); return "Not approved: the CRA income tax tables for "+y+" are not in Payroll Centre, so the tax would be wrong. Get the updated Payroll Centre with the "+y+" tables first."; }
 function saveCorrection(){ var co=CO(), per=curPer(co), run=runFor(co,per); if(!run||!run.correcting) return;
+  if(!ratesReady(yearOf(per.payDate))){ alert(noRatesMsg(per)); return; }
   if(run.status!=="approved"){
+    if(negNetMsg(runCalc(co,run))){ alert(negNetMsg(runCalc(co,run))); return; }
     if(!runCalc(co,run).rows.length){ alert("Nobody is paid in this pay run now. Cancel the correction, or use Delete in History to remove the whole pay run."); return; }
     if(!confirm("Save the correction?\n\nOnly employees whose pay changed get a new paystub marked REVISED"+(autoMail()?" (their emails wait under Emails to approve)":" (saved to Downloads with email drafts)")+". The original paystubs stay in History.\n\nIf no amount changed, nothing is saved.")) return;
     run.status="approved"; run.approvedAt=new Date().toISOString(); }
@@ -3415,7 +3444,7 @@ function repeatPeriods(co,per){ var cal=calendar(co,addDays(per.payDate,400)), i
   if(i<0) return {list:out,stop:stop};
   for(var j=i;j<cal.length&&out.length<13;j++){ var p=cal[j], run=runFor(co,p), st=run?run.status:"open";
     if(j===i){ if(st==="paid"||st==="nopay") continue; if(st==="approved"){ stop="This pay run is approved: finish it first (Generate paystubs)."; break; } out.push(p); continue; }
-    if(!RATES[yearOf(p.payDate)]){ stop="Stops before "+longDate(p.payDate)+": the CRA rates for "+yearOf(p.payDate)+" are not loaded yet."; break; }
+    if(!ratesReady(yearOf(p.payDate))){ stop="Stops before "+longDate(p.payDate)+": the CRA rates for "+yearOf(p.payDate)+" are not loaded yet."; break; }
     if(st==="approved"||st==="paid"){ stop="Stops before "+longDate(p.payDate)+": that pay is already approved."; break; }
     if(st==="nopay"){ stop="Stops before "+longDate(p.payDate)+": that period is marked No payroll."; break; }
     if(run&&run.submission){ stop="Stops before "+longDate(p.payDate)+": the client already sent hours for it."; break; }
@@ -3448,6 +3477,8 @@ $("run-rep").addEventListener("click",async function(ev){
   for(var k=0;k<todo.length;k++){ var p=todo[k];
     view.per=p.payDate; render(); var run=ensureRun(co,p);
     if(p.payDate!==per.payDate){ run.entries=copyEntries(en); run.log.push({at:new Date().toISOString(),what:"Same hours and amounts as the pay of "+label}); }
+    if(!ratesReady(yearOf(p.payDate))){ msg(noRatesMsg(p),""); break; }
+    if(negNetMsg(runCalc(co,run))){ msg("Stopped at "+longDate(p.payDate)+". "+negNetMsg(runCalc(co,run)),""); break; }
     if(!runCalc(co,run).rows.length){ msg("Stopped at "+longDate(p.payDate)+": nobody is being paid in that period.",""); break; }
     run.status="approved"; run.approvedAt=new Date().toISOString(); run.log.push({at:run.approvedAt,what:"Approved (several pay runs at once)"}); persist(); renderRun();
     msg("Pay run "+(k+1)+" of "+todo.length+" ("+longDate(p.payDate)+"): creating the paystubs…","");
@@ -3968,7 +3999,7 @@ $("bk-file").addEventListener("change",async function(){ var f=this.files[0]; th
   }catch(e){ alert("That file is not a Payroll Centre backup."); } });
 
 (async function(){ await loadStore(); render(); })();
-window.__pc={store:function(){return store;},calcPay:calcPay,runCalc:runCalc,calendar:calendar,readXlsx:readXlsx,submissionWorkbook:submissionWorkbook,importSubmission:importSubmission,pd7aPdf:pd7aPdf,t4Data:t4Data,render:render,persistNow:persistNow,view:view,openPer:function(pd){ plOpen(pd); },curPay:function(){ return view.per; },perStatus:function(pd){ var co=CO(), p=findPer(co,pd); return p?STATUS[statusOf(co,p)][0]:""; }};
+window.__pc={store:function(){return store;},calcPay:calcPay,ratesReady:ratesReady,ratesFor:ratesFor,rates:RATES,negNetMsg:negNetMsg,noRatesMsg:noRatesMsg,runCalc:runCalc,calendar:calendar,readXlsx:readXlsx,submissionWorkbook:submissionWorkbook,importSubmission:importSubmission,pd7aPdf:pd7aPdf,t4Data:t4Data,render:render,persistNow:persistNow,view:view,openPer:function(pd){ plOpen(pd); },curPay:function(){ return view.per; },perStatus:function(pd){ var co=CO(), p=findPer(co,pd); return p?STATUS[statusOf(co,p)][0]:""; }};
 
 /* ---- change one pay date (owner FM, 2026-12-07: "THE PERIOD FROM DEC 16, DEC 31, WE WILL PAY IT IN 2026") ---- */
 async function movePayDate(co,per,nd){
@@ -3981,7 +4012,7 @@ async function movePayDate(co,per,nd){
   if(co.runs.some(function(r){ return r.payDate===nd; })) return "There is already a pay run on "+longDate(nd)+".";
   var run=runFor(co,per);
   if(run&&(run.status==="approved"||run.status==="paid")) return run.status==="paid"?"This pay is already finished: its pay date cannot change.":"This pay is already approved. Click Undo approval first.";
-  if(nd!==usual&&yearOf(nd)!==yearOf(usual)&&!RATES[yearOf(nd)]) return "The CRA rates for "+yearOf(nd)+" are not loaded, so the pay date cannot be in "+yearOf(nd)+".";
+  if(nd!==usual&&yearOf(nd)!==yearOf(usual)&&!ratesReady(yearOf(nd))) return "The CRA rates for "+yearOf(nd)+" are not loaded, so the pay date cannot be in "+yearOf(nd)+".";
   /* the client's hours in the portal are kept under the pay date: don't move a pay the client already worked on */
   if(typeof portalApi!=="undefined"){ try{ if(await portalApi.session()){ var sb=await portalApi.q(function(c){ return c.from("submissions").select("pay_date").eq("company_id",co.id).eq("pay_date",per.payDate); });
     if(sb&&sb.length) return "The client already entered hours for this pay in the portal, so its pay date cannot change now."; } }catch(e){ console.error(e); } }
@@ -5413,7 +5444,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="2f75be503955";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="3949e9946909";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
