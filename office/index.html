@@ -580,8 +580,6 @@ table.elist tr:hover td{border-color:var(--accent)}
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
       <div class="checks" id="run-checks" hidden></div>
-      <div class="remit" id="run-remit"></div>
-            <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Overtime, vacation, stat holiday and sick hours and bonuses have their own columns; use <b>+ Add hours</b> in the Other column for other hours and one-time amounts. Untick <b>Pay</b> to leave someone out of this pay. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then click <b>Save the correction</b>: only the employees whose pay changed get a paystub marked REVISED. Nothing is saved until you click it; <b>Cancel</b> throws the changes away and leaves no trace in History. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
       <div class="runbar" id="run-bar" hidden></div>
       </div>
     </div>
@@ -3337,7 +3335,7 @@ function curPer(co){ var pl=periodList(co); if(!pl.list.length) return null; var
 function renderRun(){
   var co=CO(), pl=periodList(co), box=$("co-run");
   $("run-list").hidden=true; $("run-one").hidden=false;
-  if(!pl.list.length){ $("run-body").innerHTML='<p class="warn">Set up the pay calendar on the <b>Setup</b> tab first (frequency, first period start and first pay date).</p>'; $("run-title").textContent=""; $("run-pill").innerHTML=""; $("run-back").hidden=true; $("run-acts").hidden=true; $("run-remit").innerHTML=""; $("run-sub").innerHTML=""; return; }
+  if(!pl.list.length){ $("run-body").innerHTML='<p class="warn">Set up the pay calendar on the <b>Setup</b> tab first (frequency, first period start and first pay date).</p>'; $("run-title").textContent=""; $("run-pill").innerHTML=""; $("run-back").hidden=true; $("run-acts").hidden=true; $("run-sub").innerHTML=""; return; }
   if(view.plist&&view.plistCo===co.id&&view.plistAt===view.per){ $("run-one").hidden=true; $("run-list").hidden=false; return renderPlist(co); }
   $("run-acts").hidden=false; $("run-back").hidden=false;
   var per=curPer(co); view.per=per.payDate;
@@ -3375,7 +3373,6 @@ function renderRun(){
   var t=calc.tot||{}, totDed=r2(calc.rows.reduce(function(a,r){ return a+N(r.totded); },0));
   h+='</tbody><tfoot><tr><td></td><td><b>Total · '+(t.count||0)+' employee(s)</b></td><td class="hc">'+hrs(ft.hours)+"</td>"+GRID_K.map(function(g){ return '<td class="hc">'+(g[0]==="bonus"?money(ft.bonus):hrs(ft[g[0]]))+"</td>"; }).join("")+'<td></td><td class="num">'+hrs(fth)+'</td><td class="num"><b>'+money(t.gross)+'</b></td><td class="num">'+money(totDed)+'</td><td class="num"><b>'+money(t.net)+"</b></td><td></td></tr></tfoot></table>";
   $("run-body").innerHTML=(emps.length?h:'<p class="empty">No active employees for this period. Add them on the Employees tab.</p>');
-  $("run-remit").innerHTML='<div><span>Employee CPP + CPP2</span><b>'+m$(N(t.cpp)+N(t.cpp2))+'</b></div><div><span>Employer CPP + CPP2</span><b>'+m$(N(t.ercpp)+N(t.ercpp2))+'</b></div><div><span>Employee EI</span><b>'+m$(t.ei)+'</b></div><div><span>Employer EI (1.4×)</span><b>'+m$(t.erei)+'</b></div><div><span>Income tax</span><b>'+m$(t.tax)+'</b></div><div class="hl"><span>To remit to CRA</span><b>'+m$(t.remit)+'</b></div><div><span>Net pay to deposit</span><b>'+m$(t.net)+"</b></div>";
   // submission info & changes
   var sb=run&&run.submission, ch=sb&&sb.changes||[];
   var noYtd=(run&&run.status==="paid")?[]:emps.filter(function(e){ var ob=e.open||{}; if(N(ob.year)===per.year) return false; if(e.hire&&e.hire>=per.year+"-01-01") return false; return !(co.runs||[]).some(function(r){return r.status==="paid"&&yearOf(r.payDate)===per.year&&r.payDate<per.payDate&&r.results&&r.results[e.id];}); });
@@ -3427,14 +3424,14 @@ function runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb){
     emps.forEach(function(e){ var x=run&&run.entries[e.id]; if(x&&x.note) add("info","Note for <b>"+esc(empName(e))+"</b>: “"+esc(x.note)+"”"); });
   }
   $("run-checks").hidden=!ck.length; $("run-checks").innerHTML=ck.length?'<h3>Checks before you approve</h3><div class="cl">'+ck.join("")+"</div>":"";
-  /* the bar: totals and the one next button */
+  /* the bar: the one next button */
   var go="";
   if(corr&&st!=="approved") go='<button type="button" class="sm" data-bar="savecorr">Save the correction</button><button type="button" class="ghost sm" data-bar="cancelcorr">Cancel</button>';
   else if(st==="approved") go='<button type="button" class="ghost sm" data-bar="unapprove">Undo approval</button><button type="button" class="sm" data-bar="gen">'+(corr?"Make the revised paystubs ›":"Make the paystubs ›")+"</button>";
   else if(paid) go='<button type="button" class="ghost sm" data-bar="zip">Paystubs (ZIP)</button>';
   else if(!nop&&emps.length) go=(!$("run-remind").hidden&&hb!=="us"&&!sb?'<button type="button" class="ghost sm" data-bar="remind">Email client for the hours</button>':"")+'<button type="button" class="sm" data-bar="approve">'+(auto?"Approve &amp; make paystubs ›":"Approve payroll ›")+"</button>";
-  $("run-bar").hidden=nop||!emps.length; $("run-one").classList.toggle("hasbar",!$("run-bar").hidden);
-  $("run-bar").innerHTML='<div><span>Gross pay</span><b>'+m$(t.gross)+'</b></div><div><span>Net pay to deposit</span><b>'+m$(t.net)+'</b></div><div class="cra"><span>To CRA (employee + employer)</span><b>'+m$(t.remit)+'</b></div><div class="go">'+go+"</div>";
+  $("run-bar").hidden=nop||!emps.length||!go; $("run-one").classList.toggle("hasbar",!$("run-bar").hidden);
+  $("run-bar").innerHTML='<div class="go">'+go+"</div>";
 }
 $("run-one").addEventListener("click",function(ev){ var b=ev.target.closest("[data-bar]"); if(b){ var k=b.dataset.bar;
     if(k==="savecorr") saveCorrection(); else if(k==="cancelcorr") cancelCorrection(); else $({gen:"run-gen",approve:"run-approve",unapprove:"run-unapprove",zip:"run-zip",remind:"run-remind"}[k]).click(); return; }
@@ -5693,7 +5690,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="921851c8e705";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="7d96cd939ecb";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
