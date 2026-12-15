@@ -369,6 +369,54 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
 .gatebox .gerr[hidden]{display:none}
 .toast{z-index:400}
 .lockerr{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
+
+/* QuickBooks-like layout (owner, 2026-12-15: "can we do the payroll layout similar to the attached one"): employee list
+   as rows with a round initial, an employee page with tabs and cards with Edit, and the pay run as one table with a
+   column for each kind of hours. */
+.av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--sunk);color:var(--muted);font-weight:600;flex:none}
+.av.big{width:64px;height:64px;font-size:26px}
+.el-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+.el-top h3{margin:0;font-size:15px}
+.el-run{margin-left:auto;text-align:right}
+.el-run .sub{margin-top:6px;color:var(--ink);font-size:13px}
+.el-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.el-bar input{min-width:240px}.el-bar select{min-width:190px}
+.el-bar .right{margin-left:auto}
+table.elist{border-collapse:separate;border-spacing:0 8px}
+table.elist th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border:0;padding:4px 14px}
+table.elist td{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 14px;cursor:pointer}
+table.elist td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px}
+table.elist td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0}
+table.elist tr:hover td{border-color:var(--accent)}
+.el-nm{display:flex;align-items:center;gap:12px}.el-nm b{text-transform:uppercase}
+.emp-grid.one{grid-template-columns:minmax(0,1fr)}
+.ep-head{display:flex;align-items:center;gap:16px;margin:10px 0 4px}
+.ep-head h2{margin:0 0 4px;font-size:20px;text-transform:uppercase}
+.ep-head .more{margin-left:auto}
+.ep-tabs{margin:12px 0 16px}
+.ecard{border-radius:12px;padding:14px 18px}
+.ec-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ec-h h3{margin:0;font-size:15px}
+.ec-h .linkbtn{margin-left:auto;font-size:13px}
+.ecard:not(.editing) .ec-edit{display:none}
+.ecard.editing .ec-view{display:none}
+.ec-view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px}
+.ec-view div span{display:block;font-size:12px;color:var(--muted)}
+.ec-view div b{font-weight:500;font-size:13.5px;white-space:pre-line}
+.ec-view .pill{display:inline-block;width:auto}
+@media (max-width:700px){.ec-view{grid-template-columns:1fr 1fr}}
+#ef-notes{width:100%;min-height:180px}
+.runt.rgrid th.hc,.runt.rgrid td.hc{text-align:right}
+.runt.rgrid td.hc input{text-align:right}
+.runt.rgrid td.paycol{width:28px;text-align:center}
+.runt.rgrid{min-width:0}
+.runt.rgrid th,.runt.rgrid td{padding:8px 6px}
+.runt.rgrid .xwrap{min-width:0}
+.runt.rgrid select.addh{width:112px!important}
+.runt.rgrid th.hc{white-space:normal;min-width:64px}
+.runt.rgrid td.hc input{width:58px}
+.runt.rgrid td.num{white-space:nowrap}
+.runt.rgrid tfoot td{font-weight:600}
 </style>
 </head>
 <body>
@@ -533,18 +581,61 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
       <div class="tbl" id="run-body"></div>
       <div class="checks" id="run-checks" hidden></div>
       <div class="remit" id="run-remit"></div>
-            <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Use <b>+ Add hours</b> for overtime, vacation, sick, stat holiday or other hours, and for bonuses or one-time amounts. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then click <b>Save the correction</b>: only the employees whose pay changed get a paystub marked REVISED. Nothing is saved until you click it; <b>Cancel</b> throws the changes away and leaves no trace in History. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
+            <p class="foot" style="margin-top:10px">Type over any hours or amounts to correct the client's submission. Regular hours blank = usual hours (hourly) or full salary. Overtime, vacation, stat holiday and sick hours and bonuses have their own columns; use <b>+ Add hours</b> in the Other column for other hours and one-time amounts. Untick <b>Pay</b> to leave someone out of this pay. Overtime is paid at 1.5×; vacation pay follows each employee's setting (4%, or 6% after 5 years). Approve, then Generate: paystubs (PDF), email drafts and the records are created together. Client asked for a change after paystubs went out? Click <b>More › Correct this pay run</b>, fix the amounts, then click <b>Save the correction</b>: only the employees whose pay changed get a paystub marked REVISED. Nothing is saved until you click it; <b>Cancel</b> throws the changes away and leaves no trace in History. Small adjustments can also go in the next pay (Other earnings or a one-time deduction).</p>
       <div class="runbar" id="run-bar" hidden></div>
       </div>
     </div>
 
     <div class="panel co-pane" id="co-emp" hidden>
-      <div class="emp-grid">
-        <div>
-          <div class="phead"><strong>Employees</strong><button type="button" class="sm right" id="emp-add">Add employee</button></div>
-          <div class="tbl"><table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th class="num">Rate</th><th>Hired</th><th>Status</th></tr></thead><tbody id="emp-rows"></tbody></table></div>
-          <p class="foot" style="margin-top:8px">Click an employee to edit. Clients can update names, addresses, emails, start and last days and add new hires through their submission sheet; pay rates, TD1 and deductions are kept here.</p>
-          <fieldset class="fset" id="stm-box" style="margin-top:14px"><legend>Employee statement</legend>
+      <div class="emp-grid one">
+        <div id="emp-list">
+          <div class="el-top"><h3>Employees</h3><div class="el-run"><button type="button" id="emp-run">Run payroll</button><div class="sub" id="emp-next"></div></div></div>
+          <div class="el-bar"><input type="search" id="emp-q" placeholder="Find an employee" aria-label="Find an employee"><select id="emp-filter" aria-label="Which employees"><option value="active">Active employees</option><option value="inactive">Inactive employees</option><option value="all">All employees</option></select><button type="button" class="right" id="emp-add">+ Add an employee</button></div>
+          <div class="tbl"><table class="elist"><thead><tr><th>Name</th><th>Pay rate</th><th>Usual hours</th><th>Vacation pay</th><th>Hired</th><th>Status</th></tr></thead><tbody id="emp-rows"></tbody></table></div>
+          <p class="foot" style="margin-top:4px">Click an employee to open their page. Clients can update names, addresses, emails, start and last days and add new hires through their submission sheet; pay rates, TD1 and deductions are kept here.</p>
+        </div>
+        <div id="emp-form" hidden>
+          <button type="button" class="linkbtn" id="ef-back" style="font-size:13px">‹ Employee list</button>
+          <div class="ep-head"><span class="av big" id="ef-av"></span><div><h2 id="ef-title"></h2><span id="ef-pill"></span></div>
+            <details class="more" id="ef-more"><summary>Actions ▾</summary><div class="menu"><button type="button" id="ef-editall">Edit all the details</button><button type="button" id="ef-runlink">Open the pay run</button><button type="button" id="ef-del">Delete this employee</button></div></details></div>
+          <div class="tabs ep-tabs" id="ef-tabs" role="tablist"><button class="tab" type="button" data-etab="prof">Profile</button><button class="tab" type="button" data-etab="pay">Paystubs</button><button class="tab" type="button" data-etab="notes">Notes</button></div>
+          <div id="ep-prof">
+          <section class="fset ecard" data-card="info"><div class="ec-h"><h3>Personal info</h3><button type="button" class="linkbtn" data-edit="info">Edit</button></div><div class="ec-view" id="ecv-info"></div><div class="ec-edit"><div class="g3">
+            <label>Employee ID<input id="ef-id"></label><label>First name<input id="ef-first"></label><label>Last name<input id="ef-last"></label>
+            <label>Street address<input id="ef-addr1"></label><label>City, prov, postal<input id="ef-addr2"></label><label>Email (pay stubs)<input id="ef-email" type="email"></label>
+            <label>Position<input id="ef-position"></label><label>SIN (optional, needed for T4/ROE)<span class="sinwrap"><input id="ef-sin" type="password" autocomplete="off" inputmode="numeric" placeholder="can be added later"><button type="button" class="linkbtn" id="ef-sinShow">Show</button></span></label><label class="chk" style="align-self:end"><input type="checkbox" id="ef-active"> Active</label>
+            <label>Hire date<input id="ef-hire" type="date"></label><label>Last day worked<input id="ef-endDate" type="date"></label><span></span>
+          </div></div></section>
+          <section class="fset ecard" data-card="pay"><div class="ec-h"><h3>Base pay</h3><button type="button" class="linkbtn" data-edit="pay">Edit</button></div><div class="ec-view" id="ecv-pay"></div><div class="ec-edit"><div class="g3">
+            <label>Pay type<select id="ef-ptype"><option>Hourly</option><option>Salary</option></select></label><label><span id="ef-rate-l">Hourly rate ($)</span><input id="ef-rate" inputmode="decimal"></label><label>Usual hours / week<input id="ef-stdHrs" inputmode="decimal"></label>
+          </div></div></section>
+          <section class="fset ecard" data-card="tax"><div class="ec-h"><h3>Tax withholdings (TD1) and deductions</h3><button type="button" class="linkbtn" data-edit="tax">Edit</button></div><div class="ec-view" id="ecv-tax"></div><div class="ec-edit"><div class="g3">
+            <div class="ticks" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 28px"><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-td1FedNo"> No federal basic amount</label><label class="chk"><input type="checkbox" id="ef-td1OnNo"> No Ontario basic amount</label></span><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-cppEx"> CPP exempt</label><label class="chk"><input type="checkbox" id="ef-eiEx"> EI exempt</label></span></div>
+            <div class="sub" id="ef-td1Info" style="grid-column:1/-1"></div>
+            <label id="ef-td1Fed-l" hidden>TD1 federal claim (other amount)<input id="ef-td1Fed" inputmode="decimal" placeholder="blank = basic amount"></label><label id="ef-td1On-l" hidden>TD1ON claim (other amount)<input id="ef-td1On" inputmode="decimal" placeholder="blank = basic amount"></label><span id="ef-td1Pad" hidden></span>
+            <label>Ontario dependants<input id="ef-deps" inputmode="decimal"></label><label>Extra tax per pay<input id="ef-extraTax" inputmode="decimal"></label><label>RRSP / RPP per pay<input id="ef-rrsp" inputmode="decimal"></label>
+            <label>Union dues per pay<input id="ef-union" inputmode="decimal"></label><label>Taxable benefit per pay<input id="ef-benefit" inputmode="decimal"></label>
+            <label>T4 box 45: dental benefits offered by the employer<select id="ef-dental"><option value="">Not set yet</option><option value="1">1 · Not eligible for any dental coverage</option><option value="2">2 · Employee only</option><option value="3">3 · Employee, spouse and dependent children</option><option value="4">4 · Employee and spouse</option><option value="5">5 · Employee and dependent children</option></select></label>
+          </div></div></section>
+          <section class="fset ecard" data-card="vac"><div class="ec-h"><h3>Vacation pay</h3><button type="button" class="linkbtn" data-edit="vac">Edit</button></div><div class="ec-view" id="ecv-vac"></div><div class="ec-edit"><div class="g3">
+            <label style="grid-column:span 2">How it is paid<select id="ef-vacMode"><option value="">Automatic (hourly: each paycheque · salaried: salary continues)</option><option value="Each pay">Paid on each paycheque</option><option value="Accrue">Accrued: kept as a balance, paid when vacation is taken</option><option value="Salary continues">Salary continues during vacation (salaried)</option><option value="None">No vacation pay at all (job exempt from Ontario ESA vacation pay)</option></select></label>
+            <label id="ef-vacSel-l">Percentage<select id="ef-vacSel"><option value="">Automatic: 4%, then 6% after 5 years (recommended)</option><option value="4">4%</option><option value="6">6%</option><option value="custom">Other % (higher than the minimum)</option></select></label>
+            <label id="ef-vacPct-l">Other %<input id="ef-vacPct" inputmode="decimal" placeholder="e.g. 8"></label>
+            <label class="ck" id="ef-vacExempt-l" style="grid-column:1/-1"><input type="checkbox" id="ef-vacExempt"> Job exempt from Ontario ESA vacation pay (allows a % below the 4%/6% minimum)</label>
+          </div></div>
+          <div class="sub" id="ef-vacInfo" style="margin-top:6px"></div>
+          <div id="ef-vacBal" style="margin-top:8px"></div></section>
+          <section class="fset ecard" data-card="open"><div class="ec-h"><h3>Opening balances</h3><button type="button" class="linkbtn" data-edit="open">Edit</button></div><div class="ec-view" id="ecv-open"></div><div class="ec-edit"><p class="sub" style="margin:0 0 8px">Only if the employee was paid earlier this year before using the Payroll Centre.</p><div class="g3">
+            <label>Year<input id="eo-year" inputmode="numeric" placeholder="2026"></label><label>Gross pay<input id="eo-gross" inputmode="decimal"></label><label>CPP<input id="eo-cpp" inputmode="decimal"></label>
+            <label>CPP2<input id="eo-cpp2" inputmode="decimal"></label><label>EI<input id="eo-ei" inputmode="decimal"></label><label>Income tax<input id="eo-tax" inputmode="decimal"></label>
+            <label>Bonuses in gross<input id="eo-bonus" inputmode="decimal"></label><label>Taxable benefits<input id="eo-tb" inputmode="decimal"></label><label>Vacation pay owing<input id="eo-vac" inputmode="decimal"></label>
+            <label>Insurable hours<input id="eo-insHrs" inputmode="decimal"></label>
+            <label>Regular pay (part of gross)<input id="eo-reg" inputmode="decimal"></label><label>Vacation pay paid (part of gross)<input id="eo-vacpay" inputmode="decimal"></label><label>Stat holiday pay (part of gross)<input id="eo-hol" inputmode="decimal"></label>
+          </div><p class="hint" style="margin:6px 0 0">The three "part of gross" boxes are optional: they make the pay lines on stubs show the full year-to-date. Anything not split out shows as "Earlier Earnings".</p></div></section>
+          </div>
+          <div id="ep-pay" hidden>
+            <div class="tbl"><table><thead><tr><th>Pay date</th><th>Period</th><th class="num">Hours</th><th class="num">Gross pay</th><th class="num">Deductions</th><th class="num">Net pay</th><th>Status</th><th></th></tr></thead><tbody id="ep-stubs"></tbody></table></div>
+            <fieldset class="fset" id="stm-box" style="margin-top:18px"><legend>Employee statement</legend>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
               <label style="margin:0">From<input type="date" id="stm-from"></label><label style="margin:0">To<input type="date" id="stm-to"></label>
               <label style="margin:0;min-width:200px">Employee<select id="stm-emp"></select></label>
@@ -553,41 +644,11 @@ td a:not(.pill){color:var(--ink);font-weight:500} td a:not(.pill):hover{color:va
             <p class="sub" style="margin:8px 0 0">One line for each pay with a pay date in these dates: hours, gross, CPP, EI, tax, other deductions and net, with totals. "All employees" makes one file with every employee. Click Run to see it here first.</p>
             <div id="stm-out"></div>
           </fieldset>
-        </div>
-        <div id="emp-form" hidden>
-          <div class="phead"><strong id="ef-title"></strong><button type="button" class="linkbtn right" id="ef-del">Delete</button></div>
-          <fieldset class="fset"><legend>Employee</legend><div class="g3">
-            <label>Employee ID<input id="ef-id"></label><label>First name<input id="ef-first"></label><label>Last name<input id="ef-last"></label>
-            <label>Street address<input id="ef-addr1"></label><label>City, prov, postal<input id="ef-addr2"></label><label>Email (pay stubs)<input id="ef-email" type="email"></label>
-            <label>Position<input id="ef-position"></label><label>SIN (optional, needed for T4/ROE)<span class="sinwrap"><input id="ef-sin" type="password" autocomplete="off" inputmode="numeric" placeholder="can be added later"><button type="button" class="linkbtn" id="ef-sinShow">Show</button></span></label><label class="chk" style="align-self:end"><input type="checkbox" id="ef-active"> Active</label>
-            <label>Hire date<input id="ef-hire" type="date"></label><label>Last day worked<input id="ef-endDate" type="date"></label><span></span>
-          </div></fieldset>
-          <fieldset class="fset"><legend>Pay</legend><div class="g3">
-            <label>Pay type<select id="ef-ptype"><option>Hourly</option><option>Salary</option></select></label><label><span id="ef-rate-l">Hourly rate ($)</span><input id="ef-rate" inputmode="decimal"></label><label>Usual hours / week<input id="ef-stdHrs" inputmode="decimal"></label>
-          </div></fieldset>
-          <fieldset class="fset"><legend>Vacation pay</legend><div class="g3">
-            <label style="grid-column:span 2">How it is paid<select id="ef-vacMode"><option value="">Automatic (hourly: each paycheque · salaried: salary continues)</option><option value="Each pay">Paid on each paycheque</option><option value="Accrue">Accrued: kept as a balance, paid when vacation is taken</option><option value="Salary continues">Salary continues during vacation (salaried)</option><option value="None">No vacation pay at all (job exempt from Ontario ESA vacation pay)</option></select></label>
-            <label id="ef-vacSel-l">Percentage<select id="ef-vacSel"><option value="">Automatic: 4%, then 6% after 5 years (recommended)</option><option value="4">4%</option><option value="6">6%</option><option value="custom">Other % (higher than the minimum)</option></select></label>
-            <label id="ef-vacPct-l">Other %<input id="ef-vacPct" inputmode="decimal" placeholder="e.g. 8"></label>
-            <label class="ck" id="ef-vacExempt-l" style="grid-column:1/-1"><input type="checkbox" id="ef-vacExempt"> Job exempt from Ontario ESA vacation pay (allows a % below the 4%/6% minimum)</label>
           </div>
-          <div class="sub" id="ef-vacInfo" style="margin-top:6px"></div>
-          <div id="ef-vacBal" style="margin-top:8px"></div></fieldset>
-          <fieldset class="fset"><legend>Tax &amp; deductions</legend><div class="g3">
-            <div class="ticks" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 28px"><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-td1FedNo"> No federal basic amount</label><label class="chk"><input type="checkbox" id="ef-td1OnNo"> No Ontario basic amount</label></span><span style="display:flex;gap:28px"><label class="chk"><input type="checkbox" id="ef-cppEx"> CPP exempt</label><label class="chk"><input type="checkbox" id="ef-eiEx"> EI exempt</label></span></div>
-            <div class="sub" id="ef-td1Info" style="grid-column:1/-1"></div>
-            <label id="ef-td1Fed-l" hidden>TD1 federal claim (other amount)<input id="ef-td1Fed" inputmode="decimal" placeholder="blank = basic amount"></label><label id="ef-td1On-l" hidden>TD1ON claim (other amount)<input id="ef-td1On" inputmode="decimal" placeholder="blank = basic amount"></label><span id="ef-td1Pad" hidden></span>
-            <label>Ontario dependants<input id="ef-deps" inputmode="decimal"></label><label>Extra tax per pay<input id="ef-extraTax" inputmode="decimal"></label><label>RRSP / RPP per pay<input id="ef-rrsp" inputmode="decimal"></label>
-            <label>Union dues per pay<input id="ef-union" inputmode="decimal"></label><label>Taxable benefit per pay<input id="ef-benefit" inputmode="decimal"></label>
-            <label>T4 box 45: dental benefits offered by the employer<select id="ef-dental"><option value="">Not set yet</option><option value="1">1 · Not eligible for any dental coverage</option><option value="2">2 · Employee only</option><option value="3">3 · Employee, spouse and dependent children</option><option value="4">4 · Employee and spouse</option><option value="5">5 · Employee and dependent children</option></select></label>
-          </div></fieldset>
-          <fieldset class="fset"><legend>Opening balances (only if paid earlier this year before using the Payroll Centre)</legend><div class="g3">
-            <label>Year<input id="eo-year" inputmode="numeric" placeholder="2026"></label><label>Gross pay<input id="eo-gross" inputmode="decimal"></label><label>CPP<input id="eo-cpp" inputmode="decimal"></label>
-            <label>CPP2<input id="eo-cpp2" inputmode="decimal"></label><label>EI<input id="eo-ei" inputmode="decimal"></label><label>Income tax<input id="eo-tax" inputmode="decimal"></label>
-            <label>Bonuses in gross<input id="eo-bonus" inputmode="decimal"></label><label>Taxable benefits<input id="eo-tb" inputmode="decimal"></label><label>Vacation pay owing<input id="eo-vac" inputmode="decimal"></label>
-            <label>Insurable hours<input id="eo-insHrs" inputmode="decimal"></label>
-            <label>Regular pay (part of gross)<input id="eo-reg" inputmode="decimal"></label><label>Vacation pay paid (part of gross)<input id="eo-vacpay" inputmode="decimal"></label><label>Stat holiday pay (part of gross)<input id="eo-hol" inputmode="decimal"></label>
-          </div><p class="hint" style="margin:6px 0 0">The three "part of gross" boxes are optional: they make the pay lines on stubs show the full year-to-date. Anything not split out shows as "Earlier Earnings".</p></fieldset>
+          <div id="ep-notes" hidden>
+            <textarea id="ef-notes" placeholder="Notes about this employee"></textarea>
+            <p class="sub" style="margin:6px 0 0">Only the office sees these notes. They are not on paystubs, in the Excel sheet or in the client portal.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -3056,7 +3117,7 @@ async function sendReminder(co,per){
 $("imp-file").addEventListener("change",async function(){ var f=this.files[0]; this.value=""; if(!f) return; try{ await importSubmission(f,this.dataset.co||null); }catch(e){ console.error(e); alert("Could not import "+f.name+": "+(e.message||e)); } });
 
 /* ===================== COMPANY ===================== */
-function openCo(id,tab){ view.page="co"; view.co=id; view.tab=tab||"run"; view.per=null; view.plist=false; render(); window.scrollTo(0,0); }
+function openCo(id,tab){ empSel=null; view.page="co"; view.co=id; view.tab=tab||"run"; view.per=null; view.plist=false; render(); window.scrollTo(0,0); }
 function render(){
   $("v-dash").hidden=view.page!=="dash"; $("v-co").hidden=view.page!=="co"; $("v-set").hidden=view.page!=="set"; $("v-mail").hidden=view.page!=="mail"; if(view.page!=="co"||view.tab!=="run") stubClose();
   // The menu entry of the open page is green, as in the CRM (owner, 2026-12-07).
@@ -3074,7 +3135,7 @@ function render(){
   ({over:renderOver,run:renderRun,emp:renderEmps,hist:renderHist,remit:renderRemit,ye:renderYE,setup:renderSetup})[view.tab]();
 }
 $("co-back").addEventListener("click",function(){ view.page="dash"; render(); });
-qa("#co-tabs .tab").forEach(function(b){ b.addEventListener("click",function(){ view.tab=b.dataset.tab; render(); }); });
+qa("#co-tabs .tab").forEach(function(b){ b.addEventListener("click",function(){ view.tab=b.dataset.tab; if(view.tab==="emp") empSel=null; /* the Employees tab opens on the list */ render(); }); });
 $("nav-dash").addEventListener("click",function(){ view.page="dash"; view.kpi=null; render(); });
 $("nav-mail").addEventListener("click",function(){ view.page="mail"; render(); window.scrollTo(0,0); });
 $("nav-set").addEventListener("click",function(){ view.page="set"; render(); });
@@ -3117,28 +3178,85 @@ var OPEN_F=["year","gross","cpp","cpp2","ei","tax","bonus","tb","vac","insHrs","
 var empSel=null;
 function renderEmps(){
   var co=CO(); if(typeof stmPaint==="function") stmPaint(co);
-  $("emp-rows").innerHTML=co.employees.length?co.employees.map(function(e){ var miss=empMissing(e);
-    return '<tr class="'+(e.id===empSel?"sel":"")+'" data-emp="'+esc(e.id)+'"><td>'+esc(e.id)+'</td><td><b>'+esc(empName(e))+'</b><div class="sub">'+esc(e.position||"")+'</div></td><td>'+esc(e.ptype)+'</td><td class="num">'+(e.ptype==="Salary"?m$(e.rate)+"/yr":m$(e.rate)+"/h")+'</td><td>'+esc(e.hire||"")+'</td><td>'+(e.active===false?'<span class="pill idle">Inactive</span>':miss.length?'<span class="pill bad">Missing: '+esc(miss.join(", "))+"</span>":'<span class="pill ok">Active</span>')+"</td></tr>"; }).join(""):'<tr><td colspan="6" class="empty">No employees yet.</td></tr>';
   var e=co.employees.find(function(x){return x.id===empSel;});
-  $("emp-form").hidden=!e;
-  if(e){
-    EMP_F.forEach(function(k){ $("ef-"+k).value=e[k]==null?"":e[k]; }); $("ef-sin").type="password"; $("ef-sinShow").textContent="Show";
-    $("ef-active").checked=e.active!==false; $("ef-cppEx").checked=!!e.cppEx; $("ef-eiEx").checked=!!e.eiEx; $("ef-vacExempt").checked=!!e.vacExempt;
-    renderVac(co,e); renderTd1(e);
-    if(fixOpenYear(e)) persist();
-    OPEN_F.forEach(function(k){ $("eo-"+k).value=(e.open||{})[k]==null?"":(e.open||{})[k]; });
-    $("ef-title").textContent=empName(e);
-    $("ef-rate-l").textContent=e.ptype==="Salary"?"Annual salary ($)":"Hourly rate ($)";
-  }
+  $("emp-list").hidden=!!e; $("emp-form").hidden=!e;
+  if(!e) return renderEmpList(co);
+  EMP_F.forEach(function(k){ var el=$("ef-"+k); if(document.activeElement!==el) el.value=e[k]==null?"":e[k]; }); if(document.activeElement!==$("ef-sin")){ $("ef-sin").type="password"; $("ef-sinShow").textContent="Show"; }
+  $("ef-active").checked=e.active!==false; $("ef-cppEx").checked=!!e.cppEx; $("ef-eiEx").checked=!!e.eiEx; $("ef-vacExempt").checked=!!e.vacExempt;
+  renderVac(co,e); renderTd1(e);
+  if(fixOpenYear(e)) persist();
+  OPEN_F.forEach(function(k){ var el=$("eo-"+k); if(document.activeElement!==el) el.value=(e.open||{})[k]==null?"":(e.open||{})[k]; });
+  $("ef-title").textContent=empName(e); $("ef-av").textContent=empInit(e); $("ef-pill").innerHTML=empPill(e);
+  $("ef-rate-l").textContent=e.ptype==="Salary"?"Annual salary ($)":"Hourly rate ($)";
+  if(document.activeElement!==$("ef-notes")) $("ef-notes").value=e.notes||"";
+  qa("#ef-tabs .tab").forEach(function(b){ b.setAttribute("aria-selected",b.dataset.etab===EP_TAB); });
+  ["prof","pay","notes"].forEach(function(k){ $("ep-"+k).hidden=k!==EP_TAB; });
+  qa("#ep-prof .ecard").forEach(function(c){ var on=!!EP_EDIT[c.dataset.card]; c.classList.toggle("editing",on); var b=c.querySelector("[data-edit]"); if(b) b.textContent=on?"Done":"Edit"; });
+  ecViews(co,e); epStubs(co,e);
 }
+/* the employee list (owner, 2026-12-15, QuickBooks-like): find box, Active / Inactive / All, one row per employee */
+var EP_TAB="prof", EP_EDIT={};
+function empInit(e){ return ((e.first||e.last||"?").trim().charAt(0)||"?").toUpperCase(); }
+function empPill(e){ var miss=empMissing(e); return e.active===false?'<span class="pill idle">Inactive</span>':miss.length?'<span class="pill bad">Missing: '+esc(miss.join(", "))+"</span>":'<span class="pill ok">Active</span>'; }
+function empRate(e){ return N(e.rate)?(e.ptype==="Salary"?m$(e.rate)+"/year":m$(e.rate)+"/hour"):'<span class="sub">not set</span>'; }
+function empVacText(co,e){ var m=vacMode(e); if(m==="None") return "None"; if(m==="Salary continues") return "Salary continues";
+  var p=r2(vacPct(e,today())*100)+"%"; if(m==="Accrue"){ var b=vacBalance(co,e,"9999-12-31"); return p+" kept as a balance ("+m$(b)+")"; } return p+" on each paycheque"; }
+function renderEmpList(co){
+  var q=($("emp-q").value||"").trim().toLowerCase(), f=$("emp-filter").value||"active";
+  var list=co.employees.filter(function(e){ var on=e.active!==false; if(f==="active"&&!on) return false; if(f==="inactive"&&on) return false;
+    return !q||(empName(e)+" "+e.id+" "+(e.position||"")+" "+(e.email||"")).toLowerCase().indexOf(q)>=0; })
+    .sort(function(a,b){ var x=((a.last||"")+" "+(a.first||"")).toLowerCase(), y=((b.last||"")+" "+(b.first||"")).toLowerCase(); return x<y?-1:x>y?1:0; });
+  var nxt=nextPeriod(co); $("emp-next").innerHTML=nxt?"Next payroll due <b>"+esc(longDate(nxt.payDate))+"</b>":"Set up the pay calendar on the Setup tab";
+  $("emp-run").disabled=!nxt;
+  var none=!co.employees.length?"No employees yet. Click + Add an employee.":q?"No employee matches “"+esc(q)+"”.":f==="inactive"?"No inactive employees.":"No active employees.";
+  $("emp-rows").innerHTML=list.length?list.map(function(e){ var nm=((e.last||"")+(e.last&&e.first?", ":"")+(e.first||"")).trim()||"(no name)";
+    return '<tr data-emp="'+esc(e.id)+'"><td><span class="el-nm"><span class="av">'+esc(empInit(e))+'</span><span><b>'+esc(nm)+'</b><div class="sub">'+esc(e.id)+(e.position?" · "+esc(e.position):"")+'</div></span></span></td><td>'+empRate(e)+'</td><td>'+(N(e.stdHrs)||40)+' h/week</td><td>'+esc(empVacText(co,e))+'</td><td>'+(e.hire?esc(longDate(e.hire)):'<span class="sub">–</span>')+'</td><td>'+empPill(e)+"</td></tr>"; }).join(""):'<tr><td colspan="6" class="empty" style="cursor:default">'+none+"</td></tr>";
+}
+/* the cards of the Profile tab: what is saved, in words; Edit opens the boxes (they save as you type, as before) */
+function ecViews(co,e){
+  var kv=function(a){ return a.map(function(x){ return "<div><span>"+esc(x[0])+"</span><b>"+(x[2]?x[1]:esc(x[1]==null||x[1]===""?"–":x[1]))+"</b></div>"; }).join(""); };
+  $("ecv-info").innerHTML=kv([["Legal name",empName(e)],["Employee ID",e.id],["Email (paystubs)",e.email],["Home address",[e.addr1,e.addr2].filter(Boolean).join("\n")],["Position",e.position],["SIN",hasSin(e)?"On file":"Not on file (needed for the T4 and ROE)"],["Hire date",e.hire?longDate(e.hire):""],["Last day worked",e.endDate?longDate(e.endDate):""],["Status",empPill(e),1]]);
+  var P=periodsInYear(co,yearOf(today())), std=N(e.stdHrs)||40;
+  $("ecv-pay").innerHTML=kv([["Pay type",e.ptype||"Hourly"],["Rate",empRate(e),1],["Usual hours",r2(std)+" hours/week"]].concat(e.ptype==="Salary"&&N(e.rate)&&P?[["Salary each pay",m$(r2(N(e.rate)/P))]]:[]));
+  var R=ratesFor(yearOf(today())), cl=function(v,basic){ var k=td1Kind(v); return k==="none"?"None (claim code 0)":k==="other"?m$(v)+" (other amount)":"Basic amount ("+m$(basic)+")"; };
+  var t=[["Federal claim",cl(e.td1Fed,R.bpaMax)],["Ontario claim",cl(e.td1On,R.onBpa)],["CPP / EI",e.cppEx&&e.eiEx?"CPP and EI exempt":e.cppEx?"CPP exempt · EI deducted":e.eiEx?"CPP deducted · EI exempt":"Both deducted"]];
+  [["deps","Ontario dependants",0],["extraTax","Extra tax per pay",1],["rrsp","RRSP / RPP per pay",1],["union","Union dues per pay",1],["benefit","Taxable benefit per pay",1]].forEach(function(x){ if(N(e[x[0]])) t.push([x[1],x[2]?m$(e[x[0]]):String(e[x[0]])]); });
+  t.push(["T4 box 45 (dental)",e.dental?e.dental+" · "+DENTAL[e.dental]:"Not set yet"]);
+  $("ecv-tax").innerHTML=kv(t);
+  var vm=vacMode(e), v=e.vacPct==null?"":String(e.vacPct).trim();
+  $("ecv-vac").innerHTML=kv([["How it is paid",{"Each pay":"On each paycheque","Accrue":"Kept as a balance, paid when vacation is taken","Salary continues":"Salary continues during vacation","None":"No vacation pay"}[vm]||vm],["Percentage",vm==="None"?"":v===""?"Automatic: 4%, 6% after 5 years":v+"%"]]);
+  var o=e.open||{}, has=OPEN_F.some(function(k){ return k!=="year"&&String(o[k]||"").trim(); });
+  $("ecv-open").innerHTML=has?kv([["Year",o.year],["Gross pay",m$(o.gross)],["Income tax",m$(o.tax)],["CPP",m$(o.cpp)],["EI",m$(o.ei)],["Insurable hours",o.insHrs]]):'<div class="sub" style="grid-column:1/-1">None. Only needed if the employee was paid earlier this year before using the Payroll Centre.</div>';
+}
+/* the Paystubs tab: every finished pay of this employee, newest first, with its paystub */
+function epStubs(co,e){
+  var runs=(co.runs||[]).filter(function(r){ return r.status==="paid"&&r.results&&r.results[e.id]; }).sort(function(a,b){ return a.payDate<b.payDate?1:-1; });
+  $("ep-stubs").innerHTML=runs.length?runs.map(function(r){ var x=r.results[e.id], rv=r.revised&&r.revised.names&&r.revised.names.indexOf(empName(e))>=0;
+    return "<tr><td>"+esc(longDate(r.payDate))+"</td><td>"+esc(periodText(r.start,r.end))+'</td><td class="num">'+hrs(x.insHrs)+'</td><td class="num">'+money(x.gross)+'</td><td class="num">'+money(x.totded)+'</td><td class="num"><b>'+money(x.net)+"</b></td><td>"+(rv?'<span class="pill info">Revised</span>':'<span class="pill ok">Paid</span>')+'</td><td class="act"><button type="button" class="linkbtn" data-stub="'+esc(r.payDate)+'">Paystub (PDF)</button></td></tr>'; }).join(""):'<tr><td colspan="8" class="empty">No paystubs yet. They appear here once a pay run with this employee is finished.</td></tr>';
+}
+$("ep-stubs").addEventListener("click",async function(ev){ var b=ev.target.closest("[data-stub]"); if(!b) return; var co=CO(), e=co.employees.find(function(x){return x.id===empSel;}), run=(co.runs||[]).find(function(r){ return r.payDate===b.dataset.stub; }); if(!e||!run) return;
+  b.disabled=true; try{ var st=await runStubs(co,run,[e.id]); if(st[0]) save(new Blob([st[0].bytes],{type:"application/pdf"}),st[0].name+(/\.pdf$/i.test(st[0].name)?"":".pdf")); }catch(x){ alert(x&&x.message||x); } b.disabled=false; });
+$("emp-q").addEventListener("input",function(){ renderEmpList(CO()); });
+$("emp-filter").addEventListener("change",function(){ renderEmpList(CO()); });
+$("emp-run").addEventListener("click",function(){ var co=CO(), n=nextPeriod(co); if(n) openPayRun(co.id,n.payDate); });
+$("ef-back").addEventListener("click",function(){ empSel=null; renderEmps(); window.scrollTo(0,0); });
+$("ef-tabs").addEventListener("click",function(ev){ var b=ev.target.closest("[data-etab]"); if(!b) return; EP_TAB=b.dataset.etab; renderEmps(); });
+$("ep-prof").addEventListener("click",function(ev){ var b=ev.target.closest("[data-edit]"); if(!b) return; var k=b.dataset.edit; EP_EDIT[k]=!EP_EDIT[k]; renderEmps();
+  if(EP_EDIT[k]){ var c=b.closest(".ecard"), f=c&&c.querySelector(".ec-edit input:not([type=checkbox]),.ec-edit select"); if(f) f.focus(); } });
+$("ef-editall").addEventListener("click",function(){ $("ef-more").open=false; EP_TAB="prof"; ["info","pay","tax","vac","open"].forEach(function(k){ EP_EDIT[k]=true; }); renderEmps(); });
+$("ef-runlink").addEventListener("click",function(){ $("ef-more").open=false; var co=CO(), n=nextPeriod(co); if(n) openPayRun(co.id,n.payDate); else { view.tab="run"; render(); } });
+$("ef-more").addEventListener("click",function(ev){ if(ev.target.closest(".menu button")) this.open=false; });
+document.addEventListener("click",function(ev){ var m=$("ef-more"); if(m&&m.open&&!ev.target.closest("#ef-more")) m.open=false; });
+$("ef-notes").addEventListener("input",function(){ var e=CO().employees.find(function(x){return x.id===empSel;}); if(!e) return; e.notes=this.value; persist(); });
+function empOpen(id,isNew){ empSel=id; td1Other=false; $("ef-vacSel").dataset.custom=""; EP_TAB="prof"; EP_EDIT=isNew?{info:true,pay:true}:{}; renderEmps(); window.scrollTo(0,0); }
 /* T4 box 45 (owner FM, 2026-12-14: "yes"): employer-offered dental benefits, CRA codes 1 to 5, set per employee */
 var DENTAL={"1":"Not eligible","2":"Employee only","3":"Employee, spouse and children","4":"Employee and spouse","5":"Employee and children"};
 /* a SIN is on file: the value itself, or (shared records) the mark loaded at start-up without the number (owner FM,
    2026-12-14: SINs load only when a company is opened) */
 function hasSin(e){ return !!(e&&(e.sin||e.sinOn)); }
 function empMissing(e){ var m=[]; if(!e.first&&!e.last) m.push("name"); if(!N(e.rate)) m.push("rate"); if(!e.hire) m.push("hire date"); if(!e.addr1) m.push("address"); return m; }
-$("emp-rows").addEventListener("click",function(ev){ var tr=ev.target.closest("[data-emp]"); if(!tr) return; empSel=tr.dataset.emp; td1Other=false; $("ef-vacSel").dataset.custom=""; renderEmps(); $("emp-form").scrollIntoView({behavior:"smooth",block:"nearest"}); });
-$("emp-add").addEventListener("click",function(){ var co=CO(), e=newEmp(co); co.employees.push(e); empSel=e.id; persist(); renderEmps(); $("ef-first").focus(); });
+$("emp-rows").addEventListener("click",function(ev){ var tr=ev.target.closest("[data-emp]"); if(!tr) return; empOpen(tr.dataset.emp); });
+$("emp-add").addEventListener("click",function(){ var co=CO(), e=newEmp(co); co.employees.push(e); persist(); empOpen(e.id,true); $("ef-first").focus(); });
 EMP_F.forEach(function(k){ var el=$("ef-"+k); el.addEventListener(el.tagName==="SELECT"?"change":"input",function(){ var co=CO(), e=co.employees.find(function(x){return x.id===empSel;}); if(!e) return;
   if(k==="id"){ var v=el.value.trim(); if(!v||co.employees.some(function(x){return x!==e&&x.id===v;})){ el.classList.add("badin"); return; } el.classList.remove("badin"); (co.runs||[]).forEach(function(r){ if(r.entries[e.id]){ r.entries[v]=r.entries[e.id]; delete r.entries[e.id]; } if(r.results&&r.results[e.id]){ r.results[v]=r.results[e.id]; delete r.results[e.id]; } }); e.id=v; empSel=v; }
   else e[k]=el.value;
@@ -3189,14 +3307,17 @@ function fixOpenYear(e){ var o=e&&e.open; if(!o||String(o.year||"").trim()) retu
 $("ef-del").addEventListener("click",function(){ var co=CO(), e=co.employees.find(function(x){return x.id===empSel;}); if(!e) return;
   var paid=(co.runs||[]).some(function(r){return r.status==="paid"&&r.results&&r.results[e.id];});
   if(paid){ alert(empName(e)+" has pay history, so the record is kept for T4s and ROEs. Untick Active (and set the last day) instead."); return; }
-  if(!confirm("Delete "+empName(e)+"?")) return; co.employees=co.employees.filter(function(x){return x!==e;}); empSel=null; persist(); renderEmps(); });
+  if(!confirm("Delete "+empName(e)+"?")) return; co.employees=co.employees.filter(function(x){return x!==e;}); empSel=null; persist(); renderEmps(); msg(empName(e)+" deleted.","ok"); });
 
 /* ---------- PAY RUN ---------- */
 var RUN_IN=[["hours","Regular hours"]];
 var RUN_X=[["sal","Salary this pay $"],["ot","Overtime hours"],["vacHrs","Vacation hours"],["sickHrs","Sick hours"],["holHrs","Stat holiday hours"],["othHrs","Other hours"],["bonus","Bonus / tips $"],["other","Other earnings $"],["vacOut","Vacation payout $"],["vacPctX","Vacation pay % this pay (0 = none)"],["tbx","Taxable benefit (non-cash) $"],["loan","Loan / advance paid $ (not taxed)"],["reimb","Reimbursement / allowance $ (not taxed)"],["loanRep","Loan repayment $"],["ded","One-time deduction $"],["taxAmt","Income tax this pay $"]];
 var runAdded={};
+/* the pay run table has a column for each common kind of hours (owner, 2026-12-15, like QuickBooks); everything else
+   stays under "+ More" in the Other column */
+var GRID_K=[["ot","Overtime hrs"],["vacHrs","Vacation hrs"],["holHrs","Stat holiday hrs"],["sickHrs","Sick hrs"],["bonus","Bonus $"]];
 function extraCell(id,x,locked){
-  var emp0=(CO()&&CO().employees||[]).find(function(e){ return e.id===id; }), XS=RUN_X.filter(function(c){ return c[0]!=="sal"||(emp0&&emp0.ptype==="Salary"); });
+  var emp0=(CO()&&CO().employees||[]).find(function(e){ return e.id===id; }), XS=RUN_X.filter(function(c){ return (c[0]!=="sal"||(emp0&&emp0.ptype==="Salary"))&&!GRID_K.some(function(g){ return g[0]===c[0]; }); });
   var add=runAdded[id]||[], shown=XS.filter(function(c){ return (x[c[0]]!=null&&x[c[0]]!=="")||add.indexOf(c[0])>=0; }), left=XS.filter(function(c){ return shown.indexOf(c)<0; });
   var owing=emp0?loanBalance(CO(),emp0,"9999-12-31",null):0;
   return '<div class="xwrap">'+shown.map(function(c){ return '<span class="xh"><span class="xl">'+esc(c[1])+(c[0]==="loanRep"?" (owing $"+money(owing)+")":"")+'</span><input data-k="'+c[0]+'" value="'+esc(x[c[0]]==null?"":x[c[0]])+'" inputmode="decimal"'+(locked?" disabled":"")+'>'+(locked?"":'<button type="button" class="xx" data-rm="'+c[0]+'" title="Remove">×</button>')+"</span>"; }).join("")+
@@ -3238,20 +3359,21 @@ function renderRun(){
   var calc=run&&run.status==="paid"&&run.results?{rows:co.employees.filter(function(e){return run.results[e.id];}).map(function(e){return Object.assign({},run.results[e.id]);}),tot:run.tot}:runCalc(co,run||{payDate:per.payDate,start:per.start,end:per.end,no:per.no,entries:{}});
   var en=run?run.entries:{};
   var emps=co.employees.filter(function(e){ return (run&&run.status==="paid")?run.results[e.id]:(isPayable(e,per)||en[e.id]); });
-  var h='<table class="runt"><thead><tr><th>Employee</th><th class="num">Usual</th>'+'<th class="num">Regular hours<div class="sub">blank = usual</div></th><th>Other hours &amp; amounts</th><th>Skip</th><th class="num">Gross</th><th class="num">CPP+CPP2</th><th class="num">EI</th><th class="num">Tax</th><th class="num">Net</th><th></th></tr></thead><tbody>';
+  var h='<table class="runt rgrid"><thead><tr><th class="paycol" title="Untick to leave someone out of this pay">Pay</th><th>Employee</th><th class="hc">Regular hrs<div class="sub">blank = usual</div></th>'+GRID_K.map(function(g){ return '<th class="hc">'+esc(g[1])+"</th>"; }).join("")+'<th>Other</th><th class="num">Total hrs</th><th class="num">Gross pay</th><th class="num">Deductions</th><th class="num">Net pay</th><th></th></tr></thead><tbody>';
+  var ft={hours:0}; GRID_K.forEach(function(g){ ft[g[0]]=0; }); var fth=0;
   emps.forEach(function(e){
     var r=calc.rows.find(function(x){return x.empId===e.id;}), x=en[e.id]||{}, std=N(e.stdHrs)||40, P=periodsInYear(co,per.year);
-    /* salaried: show the hours the salary stands for, and what the gross is made of (owner FM, 2026-12-08: "how the gross
-       is calculated, for how much hours, can you show the hours for salary") */
+    /* salaried: show the hours the salary stands for (owner FM, 2026-12-08: "can you show the hours for salary") */
     var uh=hrs((co.freq==="weekly"||co.freq==="biweekly")?r2(std*FREQ[co.freq].days/7):r2(std*52/P));
-    var usual=e.ptype==="Salary"?uh+' h<div class="sub">salary</div>':uh;
-    h+='<tr data-emp="'+esc(e.id)+'"'+(x.skip?' class="skipped"':"")+'><td>'+(r?'<button type="button" class="nmbtn" data-prev="'+esc(e.id)+'" title="Paystub preview">'+esc(empName(e))+"</button>":"<b>"+esc(empName(e))+"</b>")+'<div class="sub">'+esc(e.id)+" · "+(e.ptype==="Salary"?m$(e.rate)+"/yr":m$(e.rate)+"/h")+(x.note?' · <span class="note">'+esc(x.note)+"</span>":"")+'</div></td><td class="num sub">'+usual+"</td>"+
-      RUN_IN.map(function(c){ return '<td class="num"><input data-k="'+c[0]+'" value="'+esc(x[c[0]]==null?"":x[c[0]])+'"'+(c[0]==="hours"?' placeholder="'+uh+'"':"")+(locked?" disabled":"")+' inputmode="decimal"></td>'; }).join("")+'<td class="xcell">'+extraCell(e.id,x,locked)+"</td>"+
-      '<td><input type="checkbox" data-k="skip"'+(x.skip?" checked":"")+(locked?" disabled":"")+'></td>'+
-      (r?'<td class="num">'+money(r.gross)+grossParts(r)+'</td><td class="num">'+money(r.cpp+r.cpp2)+'</td><td class="num">'+money(r.ei)+'</td><td class="num">'+money(r.tax)+(r.taxSet?'<div class="sub" title="Income tax typed for this pay">calculated '+money(r.taxCalc)+'</div>':'')+'</td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-prev="'+esc(e.id)+'">Preview</button></td>':'<td colspan="6" class="sub">Not paid this period</td>')+"</tr>";
+    var th=r?r2(N(r.reghrs)+N(r.othrs)+N(r.holHrs)+N(r.sickHrs)+N(r.othHrs)+N(x.vacHrs)):0;
+    if(r){ ft.hours=r2(ft.hours+N(r.reghrs)); GRID_K.forEach(function(g){ ft[g[0]]=r2(ft[g[0]]+N(x[g[0]])); }); fth=r2(fth+th); }
+    var cell=function(k,ph){ return '<td class="hc"><input data-k="'+k+'" value="'+esc(x[k]==null?"":x[k])+'"'+(ph?' placeholder="'+ph+'"':"")+(locked?" disabled":"")+' inputmode="decimal" aria-label="'+esc(empName(e))+'"></td>'; };
+    h+='<tr data-emp="'+esc(e.id)+'"'+(x.skip?' class="skipped"':"")+'><td class="paycol"><input type="checkbox" data-k="pay"'+(x.skip?"":" checked")+(locked?" disabled":"")+' title="Paid this period" aria-label="Pay '+esc(empName(e))+'"></td><td>'+(r?'<button type="button" class="nmbtn" data-prev="'+esc(e.id)+'" title="Paystub preview">'+esc(empName(e))+"</button>":"<b>"+esc(empName(e))+"</b>")+'<div class="sub">'+(e.ptype==="Salary"?"Salary · "+m$(e.rate)+"/yr · "+uh+" h":"Hourly · "+m$(e.rate)+"/hr")+(x.note?' · <span class="note">'+esc(x.note)+"</span>":"")+"</div></td>"+
+      cell("hours",uh)+GRID_K.map(function(g){ return cell(g[0]); }).join("")+'<td class="xcell">'+extraCell(e.id,x,locked)+"</td>"+
+      (r?'<td class="num">'+hrs(th)+'</td><td class="num" title="'+esc(grossParts(r).replace(/<[^>]*>/g,""))+'">'+money(r.gross)+'</td><td class="num" title="CPP '+money(r.cpp+r.cpp2)+" · EI "+money(r.ei)+" · Income tax "+money(r.tax)+'">'+money(r.totded)+'<div class="sub">tax '+money(r.tax)+(r.taxSet?" (typed)":"")+'</div></td><td class="num"><b>'+money(r.net)+'</b></td><td><button class="linkbtn" data-prev="'+esc(e.id)+'">Preview</button></td>':'<td colspan="5" class="sub">Not paid this period</td>')+"</tr>";
   });
-  var t=calc.tot||{};
-  h+='</tbody><tfoot><tr><td colspan="5"><b>Total · '+(t.count||0)+' employee(s)</b></td><td class="num"><b>'+money(t.gross)+'</b></td><td class="num">'+money(N(t.cpp)+N(t.cpp2))+'</td><td class="num">'+money(t.ei)+'</td><td class="num">'+money(t.tax)+'</td><td class="num"><b>'+money(t.net)+"</b></td><td></td></tr></tfoot></table>";
+  var t=calc.tot||{}, totDed=r2(calc.rows.reduce(function(a,r){ return a+N(r.totded); },0));
+  h+='</tbody><tfoot><tr><td></td><td><b>Total · '+(t.count||0)+' employee(s)</b></td><td class="hc">'+hrs(ft.hours)+"</td>"+GRID_K.map(function(g){ return '<td class="hc">'+(g[0]==="bonus"?money(ft.bonus):hrs(ft[g[0]]))+"</td>"; }).join("")+'<td></td><td class="num">'+hrs(fth)+'</td><td class="num"><b>'+money(t.gross)+'</b></td><td class="num">'+money(totDed)+'</td><td class="num"><b>'+money(t.net)+"</b></td><td></td></tr></tfoot></table>";
   $("run-body").innerHTML=(emps.length?h:'<p class="empty">No active employees for this period. Add them on the Employees tab.</p>');
   $("run-remit").innerHTML='<div><span>Employee CPP + CPP2</span><b>'+m$(N(t.cpp)+N(t.cpp2))+'</b></div><div><span>Employer CPP + CPP2</span><b>'+m$(N(t.ercpp)+N(t.ercpp2))+'</b></div><div><span>Employee EI</span><b>'+m$(t.ei)+'</b></div><div><span>Employer EI (1.4×)</span><b>'+m$(t.erei)+'</b></div><div><span>Income tax</span><b>'+m$(t.tax)+'</b></div><div class="hl"><span>To remit to CRA</span><b>'+m$(t.remit)+'</b></div><div><span>Net pay to deposit</span><b>'+m$(t.net)+"</b></div>";
   // submission info & changes
@@ -3316,7 +3438,7 @@ function runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb){
 }
 $("run-one").addEventListener("click",function(ev){ var b=ev.target.closest("[data-bar]"); if(b){ var k=b.dataset.bar;
     if(k==="savecorr") saveCorrection(); else if(k==="cancelcorr") cancelCorrection(); else $({gen:"run-gen",approve:"run-approve",unapprove:"run-unapprove",zip:"run-zip",remind:"run-remind"}[k]).click(); return; }
-  if(ev.target.closest("[data-ckemp]")){ view.tab="emp"; render(); } });
+  if(ev.target.closest("[data-ckemp]")){ view.tab="emp"; empSel=null; render(); } });
 /* ---- Pay run: the list of pay periods (owner FM, 2026-12-08: "we may go back to multiple periods"; "Yes, tick
    several"): click one to open it; tick several to approve them and make their paystubs in one go, in date order. ---- */
 var PL_TICK={};
@@ -3377,12 +3499,12 @@ async function plGo(){
 $("run-more").addEventListener("click",function(ev){ if(ev.target.closest(".menu button")) this.open=false; });
 document.addEventListener("click",function(ev){ var m=$("run-more"); if(m&&m.open&&!ev.target.closest("#run-more")) m.open=false; });
 $("run-zip2").addEventListener("click",function(){ $("run-zip").click(); });
-$("run-body").addEventListener("input",function(ev){ var t=ev.target, tr=t.closest("[data-emp]"); if(!tr||!t.dataset.k) return;
+$("run-body").addEventListener("input",function(ev){ var t=ev.target, tr=t.closest("[data-emp]"); if(!tr||!t.dataset.k||t.type==="checkbox") return;
   if(/^(hours|ot|vacHrs|sickHrs|holHrs|othHrs)$/.test(t.dataset.k)&&t.value.indexOf(",")>=0) t.value=t.value.replace(/,/g,"."); /* hours: "40,5" means 40.5 */
   editEntry(tr.dataset.emp,t.dataset.k,t.type==="checkbox"?t.checked:t.value); });
 $("run-body").addEventListener("change",function(ev){ var t=ev.target;
   if(t.dataset&&t.dataset.add){ var tr=t.closest("[data-emp]"), k=t.value; if(!k) return; var id=tr.dataset.emp; runAdded[id]=(runAdded[id]||[]).concat([k]); renderRun(); var n=document.querySelector('#run-body tr[data-emp="'+id+'"] [data-k="'+k+'"]'); if(n) n.focus(); return; }
-  if(t.type==="checkbox"){ var tr=t.closest("[data-emp]"); editEntry(tr.dataset.emp,"skip",t.checked); renderRun(); } });
+  if(t.type==="checkbox"){ var tr=t.closest("[data-emp]"); editEntry(tr.dataset.emp,"skip",t.dataset.k==="pay"?!t.checked:t.checked); renderRun(); } });
 $("run-body").addEventListener("focusout",function(ev){ if(ev.target.dataset&&ev.target.dataset.k&&ev.target.type!=="checkbox") renderRunKeep(); });
 function renderRunKeep(){ setTimeout(function(){ var a=document.activeElement, tr=a&&a.closest&&a.closest("[data-emp]"), k=a&&a.dataset&&a.dataset.k; renderRun(); if(tr&&k){ var n=document.querySelector('#run-body tr[data-emp="'+tr.dataset.emp+'"] [data-k="'+k+'"]'); if(n) n.focus(); } },0); }
 function editEntry(empId,k,v){ var co=CO(), per=curPer(co), run=ensureRun(co,per); if(run.status==="approved"||run.status==="paid") return; run.entries[empId]=run.entries[empId]||{}; run.entries[empId][k]=v; persist(); }
@@ -5571,7 +5693,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="2978438b8941";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="921851c8e705";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
