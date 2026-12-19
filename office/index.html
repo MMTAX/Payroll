@@ -579,7 +579,6 @@ table.elist tr:hover td{border-color:var(--accent)}
       <div id="run-appr" class="subbox corr" hidden><b>Email waiting for your approval</b><div class="sub">It goes to the client only after you click Approve and send.</div><div id="run-appr-list"></div></div>
       <div id="run-sub"></div>
       <div class="tbl" id="run-body"></div>
-      <div class="checks" id="run-checks" hidden></div>
       <div class="runbar" id="run-bar" hidden></div>
       </div>
     </div>
@@ -3405,25 +3404,6 @@ function runExtras(co,per,run,st,calc,emps,noYtd,t,locked,hb){
   var one=function(n,x){ var c=n<lvl?"done":n===lvl?"cur":"todo"; return '<li class="'+c+'"'+(c==="cur"?' aria-current="step"':"")+'><span class="dot">'+(c==="done"?"✓":n)+"</span><span><b>"+n+" · "+esc(x.h)+'</b><div class="sub">'+esc(x.s||"")+"</div></span></li>"; };
   var ln=function(n){ return '<li class="ln'+(n<lvl?" done":"")+'" aria-hidden="true"></li>'; };
   $("run-steps").hidden=nop||!emps.length; $("run-steps").innerHTML=one(1,s1)+ln(1)+one(2,s2)+ln(2)+one(3,s3);
-  /* checks before approving: only while the pay run can still change */
-  var ck=[], add=function(k,h){ ck.push('<div class="ck1 '+k+'"><span class="m" aria-hidden="true">'+(k==="ok"?"✓":k==="warn"?"!":"i")+"</span><span>"+h+"</span></div>"); };
-  if(!locked&&!nop&&emps.length){
-    var y=yearOf(per.payDate); if(ratesReady(y)) add("ok","CPP, EI and income tax use the "+y+" CRA rates."); else add("warn","The CRA rates for "+y+" are not loaded yet, so this pay can't be approved: get the updated Payroll Centre first.");
-    if(negNetMsg(calc)) add("warn",esc(negNetMsg(calc).replace(/^Not approved: /,"Can't be approved yet: ")));
-    var before=(co.runs||[]).filter(function(r){ return r.status==="paid"&&yearOf(r.payDate)===y&&r.payDate<per.payDate; }).length;
-    if(noYtd.length) add("warn","Year-to-date starts with this pay for <b>"+esc(noYtd.map(empName).join(", "))+"</b>. If they were paid earlier in "+y+", enter their opening balances first.");
-    else add("ok","Year-to-date includes "+before+" earlier pay"+(before===1?"":"s")+" this year, so CPP, EI and tax stop at the yearly maximums.");
-    var paidIds={}; calc.rows.forEach(function(r){ paidIds[r.empId]=1; }); var pe=emps.filter(function(e){ return paidIds[e.id]; });
-    var miss=pe.filter(function(e){ return empMissing(e).length; }), nosin=pe.filter(function(e){ return !hasSin(e); });
-    if(miss.length) add("warn","Missing details for <b>"+esc(miss.map(function(e){ return empName(e)+" ("+empMissing(e).join(", ")+")"; }).join("; "))+'</b>. <button type="button" class="linkbtn" data-ckemp="1">Employees tab</button>');
-    else add("ok","Every employee paid has a complete setup.");
-    if(nosin.length) add("warn","No SIN for <b>"+esc(nosin.map(empName).join(", "))+"</b>: the paystub can go out, the T4 needs it.");
-    if(sb) add("ok","Hours received from the client: "+esc(new Date(sb.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})));
-    else if(hb==="us") add("info","Hours left blank are paid as usual hours or full salary.");
-    else add("warn","The client has not sent the hours for this pay period yet.");
-    emps.forEach(function(e){ var x=run&&run.entries[e.id]; if(x&&x.note) add("info","Note for <b>"+esc(empName(e))+"</b>: “"+esc(x.note)+"”"); });
-  }
-  $("run-checks").hidden=!ck.length; $("run-checks").innerHTML=ck.length?'<h3>Checks before you approve</h3><div class="cl">'+ck.join("")+"</div>":"";
   /* the bar: the one next button */
   var go="";
   if(corr&&st!=="approved") go='<button type="button" class="sm" data-bar="savecorr">Save the correction</button><button type="button" class="ghost sm" data-bar="cancelcorr">Cancel</button>';
@@ -3893,7 +3873,7 @@ function renderHist(){
   $("hist-rows").innerHTML=runs.length?runs.map(function(r0){ var r=r0.correcting?corrSaved(r0):r0, t=r.tot||{}, vs=r.versions||[];
     var tag=r0.correcting?' <span class="pill warn">Correction open, not saved</span>':(vs.length?' <span class="pill info">Corrected</span>':"");
     var vl=vs.map(function(v,i){ return '<div class="sub">'+(i?"Version "+(i+1):"Original")+" issued "+esc(longDate(String(v.paidAt||v.at).slice(0,10)))+" · net "+money((v.tot||{}).net)+" · changed "+esc(new Date(v.at).toLocaleDateString("en-CA"))+(v.reason?": "+esc(v.reason):"")+' · <button class="linkbtn" data-hver="'+r.payDate+"|"+i+'">'+(i?"Version "+(i+1)+" stubs":"Original stubs")+"</button></div>"; }).join("");
-    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hedit="'+r.payDate+'">Edit</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" data-hreg="'+r.payDate+'">Register</button> · <button class="linkbtn" style="color:var(--bad)" data-hdel="'+r.payDate+'">Delete</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
+    return "<tr><td>"+longDate(r.payDate)+tag+"</td><td>"+periodText(r.start,r.end)+vl+'</td><td class="num">'+(t.count||Object.keys(r.results||{}).length)+'</td><td class="num">'+money(t.gross)+'</td><td class="num">'+money(t.net)+'</td><td class="num">'+money(t.remit)+'</td><td class="act"><button class="linkbtn" data-hopen="'+r.payDate+'">Open</button> · <button class="linkbtn" data-hedit="'+r.payDate+'">Edit</button> · <button class="linkbtn" data-hzip="'+r.payDate+'">Paystubs</button> · <button class="linkbtn" style="color:var(--bad)" data-hdel="'+r.payDate+'">Delete</button></td></tr>'; }).join(""):'<tr><td colspan="7" class="empty">No finished pay runs yet.</td></tr>';
 }
 $("hist-rows").addEventListener("click",async function(ev){ var b=ev.target.closest("button"); if(!b) return; var co=CO();
   if(b.dataset.hver){ var pp=b.dataset.hver.split("|"), rr=(co.runs||[]).find(function(r){return r.payDate===pp[0];}), v=rr.versions[+pp[1]];
@@ -5690,7 +5670,7 @@ setTimeout(gateRefresh,700); setTimeout(gateRefresh,3000);
   <div id="lockdlg-err" class="lockerr" hidden></div>
   <div class="actions" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost sm" id="lockdlg-x">Cancel</button><button type="button" class="sm" id="lockdlg-ok">Open</button></div>
 </div></div>
-<script>window.__BUILD="7d96cd939ecb";window.__APPKEY="office";window.__VURL="../version.json";
+<script>window.__BUILD="ed881fb4e453";window.__APPKEY="office";window.__VURL="../version.json";
 (function(){
   /* Auto-update: checks every minute for a newer published version and reloads at a safe moment. */
   var BUILD=window.__BUILD, APP=window.__APPKEY, VURL=window.__VURL, last=Date.now(), pending=null;
